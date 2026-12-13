@@ -50,6 +50,25 @@ body{font-family:Manrope,system-ui,sans-serif;font-weight:500;-webkit-font-smoot
 .edsvg{max-width:100%;height:auto}.edfr{fill:var(--maple);stroke:var(--mapleEdge);stroke-width:1.5}
 .edop{fill:var(--card);stroke:var(--mapleEdge)}.edl{stroke:var(--mapleEdge);stroke-dasharray:3 3}.edt{fill:var(--ink);font:600 11px Manrope,system-ui,sans-serif}
 .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--walnut);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.sawbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;margin:4px 0 14px;border:0;border-radius:16px;background:var(--honey);color:#fff;font:800 19px Manrope,system-ui,sans-serif;box-shadow:var(--shadow)}
+#saw{position:fixed;inset:0;z-index:200;background:#1c140e;color:#f4e9d8;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+.sawtop{display:flex;align-items:center;justify-content:space-between;gap:10px;font:700 15px Manrope,system-ui,sans-serif;color:#d9b98f}
+.sawx{width:48px;height:48px;border-radius:14px;border:1px solid #4a3828;background:transparent;color:#f4e9d8;font-size:22px;flex:none}
+.sawprog{height:8px;border-radius:99px;background:#3a2b1f;overflow:hidden;margin-top:10px}.sawprog i{display:block;height:100%;background:#e3a453}
+.sawcount{font:600 13px Manrope,system-ui,sans-serif;color:#a8927a;margin:6px 0 4px}
+.sawmain{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:0;background:transparent;color:inherit;width:100%;-webkit-tap-highlight-color:transparent;padding:0}
+.sawmain:active{background:#2a1f16;border-radius:24px}
+.sawunit{font:800 18px Manrope,system-ui,sans-serif;letter-spacing:3px;color:#e3a453}
+.sawbig{font-size:min(30vw,170px);line-height:1;color:#fff}
+.sawby{font-size:.5em;color:#e9d6bb}
+.sawqty{font-size:min(14vw,72px);color:#e3a453;margin-top:6px}
+.sawsub{font:600 17px Manrope,system-ui,sans-serif;color:#d8c5ab;margin-top:12px;max-width:34em}
+.sawgo{margin-top:22px;padding:12px 22px;border-radius:999px;background:#e3a453;color:#1c140e;font:800 17px Manrope,system-ui,sans-serif}
+.sawgo.was{background:#5b7a43;color:#fff}
+.sawbar{display:flex;gap:10px}.sawbar button{flex:1;min-height:56px;border-radius:14px;border:1px solid #4a3828;background:#2a1f16;color:#f4e9d8;font:700 16px Manrope,system-ui,sans-serif}
+.sawbar button:disabled{opacity:.35}
+.sawopts{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;margin-top:10px;font:600 14px Manrope,system-ui,sans-serif;color:#a8927a}
+.sawopts input{width:20px;height:20px;vertical-align:-4px;margin-right:6px;accent-color:#e3a453}
 </style>
 </head>
 <body>
@@ -719,8 +738,9 @@ function frames(){
       h+=card('ff:'+(sp?sp+':':'')+w+':'+L, frac(L), gg.length, lbl, '', notes);
     });
   });
+  h=`<button class="sawbtn" id="sawGoBtn">🪚 Saw mode</button>`+h;
   h+=resetBtn('^ff:','Clear face frame checkmarks');
-  main.innerHTML=h; bindCards();
+  main.innerHTML=h; bindCards(); document.getElementById('sawGoBtn').onclick=()=>sawStart('Face frames');
 }
 
 /* ---- Shop: frame layout (drawn from the BACK, mirrored) ---- */
@@ -897,8 +917,9 @@ function sheets(){
     h+=`<div class="banner" style="background:#5c4433"><span class="num">Toe kicks</span><span>5/8" solid</span></div>`;
     h+=card('kick:total', ftin(tot), k.runs.length, 'runs · buy about '+Math.ceil(tot*1.1/12)+' ft with 10% extra',
       k.runs.map(r=>r.run+' '+frac(r.L)).join(' · '), [k.finishedEnds?k.finishedEnds+' finished end'+(k.finishedEnds>1?'s':'')+(k.endNote?' — '+k.endNote:''):'No finished ends', 'Rip to height on site after the finished floor']); }
+  h=`<button class="sawbtn" id="sawGoBtn">🪚 Saw mode</button>`+h;
   h+=resetBtn('^(rip|side|p|kick):','Clear sheet goods checkmarks');
-  main.innerHTML=h; bindCards();
+  main.innerHTML=h; bindCards(); document.getElementById('sawGoBtn').onclick=()=>sawStart('Sheet goods');
 }
 
 /* ---- Routing ---- */
@@ -1005,6 +1026,100 @@ async function undoCab(id){
   JOB.cabs=cabs; JOB.history=history; route();
   try{ await db.doc('jobs/'+JOB.id).update({cabs, history}); flashCab(id,'Change undone'); }catch(e){ alertMsg("Couldn't undo — check the Wi-Fi."); }
 }
+
+/* ===== Saw mode: one cut at a time, big numbers, read aloud ===== */
+const FW={2:'a half',4:'a quarter'}; 
+function sayIn(x){ const n=Math.round(x*16), whole=Math.floor(n/16); let num=n%16, den=16; while(num&&num%2===0&&den>1){ num/=2; den/=2; }
+  if(!num) return String(whole);
+  const fr = den===2?'a half' : den===4?(num===1?'a quarter':'three quarters') : num+' '+(den===8?'eighth':'sixteenth')+(num>1?'s':'');
+  return whole? whole+' and '+fr : fr; }
+const pcs=q=>q+(q===1?' piece':' pieces');
+function sawSteps(){
+  const out=[];
+  // face frames: rip each width, then crosscut longest → shortest
+  const all=JOB.cabs.flatMap(frameParts), key=p=>(p.sp||'')+'|'+p.w;
+  const groups=[...new Set(all.map(key))].sort((x,y)=>{ const [sa,wa]=x.split('|'),[sb,wb]=y.split('|'); return sa.localeCompare(sb)||(+wb)-(+wa); });
+  groups.forEach(g=>{ const ps=all.filter(p=>key(p)===g), w=+g.split('|')[1], sp=g.split('|')[0], tot=ps.reduce((s,p)=>s+p.L,0), ft=Math.ceil(tot*1.15/12);
+    const sec='Face frames · '+(sp?sp+' · ':'')+frac(w);
+    out.push({id:'ffrip:'+(sp?sp+':':'')+w, sec, big:frac(w), unit:'RIP', qty:null, sub:`Frame stock · about ${ft} ft (with 15% extra)`, say:`Rip ${sayIn(w)}. About ${ft} feet.`});
+    [...new Set(ps.map(p=>r16(p.L)))].sort((a,b)=>b-a).forEach(L=>{ const gg=ps.filter(p=>r16(p.L)===L), counts={};
+      gg.forEach(p=>{ const k=p.cab+' '+p.label; counts[k]=(counts[k]||0)+1; });
+      out.push({id:'ff:'+(sp?sp+':':'')+w+':'+L, sec, big:frac(L), qty:gg.length, sub:Object.entries(counts).map(([k,n])=>n>1?k+' ×'+n:k).join(' · '), say:`${sayIn(L)}. ${pcs(gg.length)}.`}); });
+  });
+  // sheet goods: rip strips, standard sides, then each cabinet's parts
+  const bp=JOB.cabs.flatMap(boxParts), st=strips(bp);
+  st.res.forEach(r=>out.push({id:'rip:'+r.w, sec:'Sheet goods · rip', big:frac(r.w), unit:'RIP', qty:r.strips.length, sub:'3/4" UV birch × 96" strips · add a spare', say:`Rip ${sayIn(r.w)}. ${r.strips.length} strip${r.strips.length>1?'s':''}.`}));
+  const sides=bp.filter(isStd), keys=[...new Set(sides.map(p=>p.strip+'|'+r16(p.L)))].sort((a,b)=>{const[x1,y1]=a.split('|').map(Number),[x2,y2]=b.split('|').map(Number);return x2-x1||y2-y1;});
+  keys.forEach(k=>{ const [wd,L]=k.split('|').map(Number), g=sides.filter(p=>p.strip===wd&&r16(p.L)===L), q=g.reduce((s,p)=>s+p.qty,0);
+    out.push({id:'side:'+k, sec:'Sheet goods · standard sides', big:frac(L), qty:q, sub:'off the '+frac(wd)+' strips · '+g.map(p=>p.cab+' ×'+p.qty).join(' · '), say:`${sayIn(L)}. ${pcs(q)}.`}); });
+  JOB.cabs.forEach(c=>boxParts(c).filter(p=>!isStd(p)&&!p.tbd).forEach(p=>out.push({id:'p:'+c.id+':'+p.label, sec:'Sheet goods · '+c.id+' '+c.name,
+    big:frac(p.L), big2:frac(p.rip), qty:p.qty, sub:p.label+' · '+(MATS[p.mat]||p.mat)+(p.note?' · '+p.note:''), say:`${sayIn(p.L)} by ${sayIn(p.rip)}. ${pcs(p.qty)}.`})));
+  return out;
+}
+let SAW=null;
+function sawStart(section){
+  const steps=sawSteps(); if(!steps.length) return;
+  let i=steps.findIndex(s=>s.sec.startsWith(section)&&!store[s.id]); if(i<0) i=steps.findIndex(s=>s.sec.startsWith(section)); if(i<0) i=0;
+  SAW={steps,i,sound:lsGet('dsf-saw-sound',true),voice:false,rec:null,lock:null};
+  const el=document.createElement('div'); el.id='saw'; document.body.appendChild(el); document.body.style.overflow='hidden';
+  try{ navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>{ if(SAW) SAW.lock=l; }).catch(()=>{}); }catch(e){}
+  sawDraw(true);
+}
+function sawSpeak(){ if(!SAW||!SAW.sound||!window.speechSynthesis) return; const s=SAW.steps[SAW.i]; if(!s) return;
+  speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(s.say); u.rate=0.95; u.lang='en-US'; speechSynthesis.speak(u); }
+function sawDraw(speak){
+  const el=document.getElementById('saw'); if(!el||!SAW) return; const n=SAW.steps.length;
+  if(SAW.i>=n){ el.innerHTML=`<div class="sawtop"><span>All cuts done</span><button class="sawx" id="sawX">✕</button></div>
+      <div class="sawmain"><div class="sawbig">✓</div><div class="sawsub">That's the whole list for ${esc(JOB.name)}.</div></div>
+      <div class="sawbar"><button id="sawB">◀ Back</button><button id="sawX2">Exit</button></div>`;
+    el.querySelector('#sawX').onclick=sawExit; el.querySelector('#sawX2').onclick=sawExit; el.querySelector('#sawB').onclick=()=>{ SAW.i=n-1; sawDraw(true); };
+    if(speak&&SAW.sound&&window.speechSynthesis){ speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance('All cuts done.')); } return; }
+  const s=SAW.steps[SAW.i], done=!!store[s.id], left=SAW.steps.filter(x=>!store[x.id]).length;
+  el.innerHTML=`<div class="sawtop"><span>${esc(s.sec)}</span><button class="sawx" id="sawX" aria-label="Exit saw mode">✕</button></div>
+    <div class="sawprog"><i style="width:${Math.round((n-left)/n*100)}%"></i></div><div class="sawcount">${n-left} of ${n} cut · ${left} left</div>
+    <button class="sawmain" id="sawGo">
+      ${s.unit?`<div class="sawunit">${s.unit}</div>`:''}
+      <div class="sawbig num">${esc(s.big)}${s.big2?`<span class="sawby"> × ${esc(s.big2)}</span>`:''}</div>
+      ${s.qty?`<div class="sawqty num">× ${s.qty}</div>`:''}
+      <div class="sawsub">${esc(s.sub)}</div>
+      <div class="sawgo${done?' was':''}">${done?'✓ Already cut — tap for next':'Tap when cut'}</div>
+    </button>
+    <div class="sawbar"><button id="sawB" ${SAW.i?'':'disabled'}>◀ Back</button><button id="sawR">🔊 Say again</button><button id="sawS">Skip ▶</button></div>
+    <div class="sawopts"><label><input type="checkbox" id="sawSnd" ${SAW.sound?'checked':''}> Read cuts aloud</label>
+      ${(window.SpeechRecognition||window.webkitSpeechRecognition)?`<label><input type="checkbox" id="sawVo" ${SAW.voice?'checked':''}> Say "next" (try it)</label>`:''}</div>`;
+  const $s=i=>el.querySelector(i);
+  $s('#sawX').onclick=sawExit;
+  $s('#sawGo').onclick=()=>sawNext(true);
+  $s('#sawB').onclick=()=>{ if(SAW.i>0){ SAW.i--; sawDraw(true); } };
+  $s('#sawR').onclick=sawSpeak;
+  $s('#sawS').onclick=()=>sawNext(false);
+  $s('#sawSnd').onchange=e=>{ SAW.sound=e.target.checked; lsSet('dsf-saw-sound',SAW.sound); if(!SAW.sound&&window.speechSynthesis) speechSynthesis.cancel(); else sawSpeak(); };
+  if($s('#sawVo')) $s('#sawVo').onchange=e=>sawVoice(e.target.checked);
+  if(speak) sawSpeak();
+}
+function sawNext(mark){
+  const s=SAW.steps[SAW.i]; if(mark&&s&&!store[s.id]) setMark(s.id,true);
+  if(navigator.vibrate&&mark) navigator.vibrate(30);
+  let j=SAW.i+1; while(j<SAW.steps.length && store[SAW.steps[j].id]) j++;
+  SAW.i=j; sawDraw(true);
+}
+function sawVoice(on){
+  SAW.voice=on;
+  if(!on){ if(SAW.rec){ const r=SAW.rec; SAW.rec=null; try{ r.stop(); }catch(e){} } return; }
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition; if(!R) return;
+  const r=new R(); r.lang='en-US'; r.continuous=true; r.interimResults=false; SAW.rec=r;
+  r.onresult=ev=>{ const t=ev.results[ev.results.length-1][0].transcript.toLowerCase().trim();
+    if(/\b(next|done|cut)\b/.test(t)) sawNext(true); else if(/\b(back|previous)\b/.test(t)){ if(SAW.i>0){ SAW.i--; sawDraw(true); } } else if(/\b(again|repeat|what)\b/.test(t)) sawSpeak(); };
+  r.onend=()=>{ if(SAW&&SAW.voice&&SAW.rec===r){ try{ r.start(); }catch(e){} } };
+  r.onerror=e=>{ if(e.error==='not-allowed'||e.error==='service-not-allowed'){ SAW.voice=false; SAW.rec=null; sawDraw(false); alertMsg('The mic is blocked — allow it for DSF Shop to use voice.'); } };
+  try{ r.start(); }catch(e){}
+}
+function sawExit(){
+  if(!SAW) return; sawVoice(false); if(window.speechSynthesis) speechSynthesis.cancel();
+  try{ SAW.lock&&SAW.lock.release(); }catch(e){}
+  SAW=null; const el=document.getElementById('saw'); if(el) el.remove(); document.body.style.overflow=''; route(true);
+}
+document.addEventListener('visibilitychange',()=>{ if(SAW&&document.visibilityState==='visible'&&navigator.wakeLock) navigator.wakeLock.request('screen').then(l=>{ if(SAW) SAW.lock=l; }).catch(()=>{}); });
 
 /* ---- connect to Firebase (sign-in + database) ---- */
 const OWNER='davewshmt@gmail.com';
