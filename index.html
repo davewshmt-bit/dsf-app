@@ -58,6 +58,9 @@ body{font-family:Manrope,system-ui,sans-serif;font-weight:500;-webkit-font-smoot
 .stg.on{background:#e3a453;border-color:#e3a453;color:#1c140e}
 .nextl{margin-top:10px;font:600 14px Manrope,system-ui,sans-serif;color:#f1e6d6;opacity:.92}
 .chipst{display:block;font:600 11px Manrope,system-ui,sans-serif;opacity:.7;margin-top:1px}
+.edchk{display:flex;align-items:center;gap:8px;margin:10px 0 4px;font-weight:600;color:var(--ink)}.edchk input{width:22px;height:22px;accent-color:var(--honey)}
+.edin{flex:1;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 16px Manrope,system-ui,sans-serif}
+.reset.arm{background:#b3412e;color:#fff;border-color:#b3412e}
 .sawbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;margin:4px 0 14px;border:0;border-radius:16px;background:var(--honey);color:#fff;font:800 19px Manrope,system-ui,sans-serif;box-shadow:var(--shadow)}
 #saw{position:fixed;inset:0;z-index:200;background:#1c140e;color:#f4e9d8;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
 .sawtop{display:flex;align-items:center;justify-content:space-between;gap:10px;font:700 15px Manrope,system-ui,sans-serif;color:#d9b98f}
@@ -456,7 +459,7 @@ function mmOrder(job){
   job.cabs.forEach(c=>{ if(!c.frame) return; const dep=c.boxDepth||21;
     mm=c.mm||MM0; wood=mm.wood; panel=mm.panel; cm=mm.comment?' - '+mm.comment:'';
     openingsOf(c).forEach(op=>{ const t=op.t, j=0, k={boxH:null}, rf=c.id+(op.face&&op.face!=='front'&&op.face!=='end'?' '+op.face:'');
-      const ow=op.w, oh=op.h, fw=r16(ow-0.1875), fh=r16(oh-0.1875), pw=r16((ow-0.25)/2), boxH=op.boxH||bh(oh);
+      const ov=(job.price&&job.price.style)==='overlay', ow=op.w, oh=op.h, fw=r16(ov?ow+1:ow-0.1875), fh=r16(ov?oh+1:oh-0.1875), pw=r16(ov?(ow+0.875)/2:(ow-0.25)/2), boxH=op.boxH||bh(oh);
       if(t==='door') door(1,fw,fh,rf);
       else if(t==='falsedoor') door(1,fw,fh,rf+' false door');
       else if(t==='slab'){ slab(1,fw,fh,rf); box(1,bw(ow),boxH,dep,false); }
@@ -668,9 +671,10 @@ function office(){
   });
   if(db){ const gone=(JOB.history||[]).filter(x=>x.cab&&!JOB.cabs.some(c=>c.id===hid(x))).filter((x,i,a)=>a.findIndex(y=>hid(y)===hid(x))===i);
     if(gone.length) h=`<div class="edrow" style="flex-wrap:wrap;margin-bottom:6px">${gone.map(x=>`<button class="edbtn ghost" data-undo="${esc(hid(x))}">Undo delete ${esc(hid(x))}</button>`).join('')}</div>`+h;
-    h+=`<button class="sawbtn" id="addCab" style="margin:18px 0 110px">+ Add cabinet</button>`; }
+    h+=`<button class="sawbtn" id="addCab" style="margin:18px 0 8px">+ Add cabinet</button><button class="reset" id="delJob" style="margin:30px 0 110px">Delete this job</button>`; }
   main.innerHTML=h;
   if(document.getElementById('addCab')) document.getElementById('addCab').onclick=openAdd;
+  if(document.getElementById('delJob')) document.getElementById('delJob').onclick=e=>deleteJob(e.currentTarget);
   main.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteCab(b.dataset.del,b));
   main.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEditor(b.dataset.edit));
   main.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>undoCab(b.dataset.undo));
@@ -1073,13 +1077,15 @@ let AD=null;
 function nextId(){ const n=JOB.cabs.map(c=>+(String(c.id).match(/^#(\d+)$/)||[])[1]).filter(x=>x); return '#'+((n.length?Math.max(...n):0)+1); }
 function upperDefaults(){ const u=JOB.cabs.filter(c=>c.kind==='upper'&&c.frame&&c.frame.cols); const cnt={};
   u.forEach(c=>{ cnt[c.stated[1]]=(cnt[c.stated[1]]||0)+1; }); const H=+(Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]||[30])[0];
-  const like=u.find(c=>c.stated[1]===H); return {H, crown:like?!!like.crownToCeiling:true}; }
+  const like=u.find(c=>c.stated[1]===H);
+  if(!u.length) return {H:JOB.upperH||30, crown:JOB.crownToCeiling??true};
+  return {H, crown:like?!!like.crownToCeiling:true}; }
 function buildCab(){
   const a=AD, W=a.w, scribeW=(JOB.price&&JOB.price.style)==='overlay'?2:1.75, sw=k=>k==='scribe'?scribeW:STILES.find(s=>s[0]===k)[2];
   const ls=sw(a.ls), rs=sw(a.rs), n=W>36?Math.ceil(W/36):1, muls=Array(n-1).fill(I), open=W-ls-rs-sum(muls);
   const each=Math.floor(open/n*8)/8, cols=Array.from({length:n},(_,i)=>({w:i<n-1?each:r16(open-each*(n-1))}));
   const up=a.kind==='upper', ud=upperDefaults(), H=up?ud.H:30.5;
-  const c={id:a.id, kind:a.kind, name:a.name||(up?'Upper':'Base'), room:a.room||'Kitchen', D:up?12:24, stated:[W,H], shelves:0,
+  const c={id:a.id, kind:a.kind, ...(JOB.ffSpecies?{ffSpecies:JOB.ffSpecies}:{}), name:a.name||(up?'Upper':'Base'), room:a.room||'Kitchen', D:up?12:24, stated:[W,H], shelves:0,
     frame:{ls, rs, tr:up?2.5:I, br:I, cols}};
   if(muls.length) c.frame.muls=muls;
   if(up) c.crownToCeiling=ud.crown;
@@ -1093,7 +1099,7 @@ function buildCab(){
   return c;
 }
 function addView(){
-  const a=AD, rooms=[...new Set(JOB.cabs.map(c=>c.room).filter(Boolean))], presets=PRESETS[a.kind];
+  const a=AD, rooms=[...new Set([...(JOB.rooms||[]),...JOB.cabs.map(c=>c.room)].filter(Boolean))], presets=PRESETS[a.kind];
   let c=null, err=''; if(a.w>0){ try{ c=buildCab(); if(c.frame.cols.some(k=>k.w<3)) err='Too narrow for those stiles.'; else if(c.frame.cols.some(k=>k.ops.some(o=>o<3))) err='That layout doesn\'t fit.'; }catch(e){ err='Check the width.'; } }
   const n=c?c.frame.cols.length:1, odd=c&&c.frame.cols.some(k=>k.types.some(t=>t==='pair'||t==='glasspair')&&Math.abs(((k.w-0.25)/2*16)%1)>1e-6);
   document.getElementById('tabs').hidden=true;
@@ -1119,7 +1125,7 @@ function addView(){
   q('adCancel').onclick=()=>{ AD=null; route(); };
   q('adSave').onclick=()=>{ const nc=buildCab(); AD=null; saveCabs([...JOB.cabs, nc], {id:nc.id, cab:null}, nc.id+' added — it\'s at the bottom of the list'); };
 }
-function openAdd(){ const rooms=[...new Set(JOB.cabs.map(c=>c.room).filter(Boolean))];
+function openAdd(){ const rooms=[...new Set([...(JOB.rooms||[]),...JOB.cabs.map(c=>c.room)].filter(Boolean))];
   AD={id:nextId(), kind:'base', w:0, p:0, ls:'std', rs:'std', room:rooms[0]||'Kitchen', name:''}; addView(); window.scrollTo(0,0); }
 /* ===== Job status on Home ===== */
 const STAGES=['Design','Ordered','Cutting','Building','Install'];
@@ -1236,6 +1242,62 @@ function sawExit(){
 }
 document.addEventListener('visibilitychange',()=>{ if(SAW&&document.visibilityState==='visible'&&navigator.wakeLock) navigator.wakeLock.request('screen').then(l=>{ if(SAW) SAW.lock=l; }).catch(()=>{}); });
 
+/* ===== New job ===== */
+const WOODS=['White Oak - Select','Red Oak - Select','Cherry - Select','Walnut - Select','Hickory - Select','Maple - Select','White Oak - Rift'];
+let NJ=null;
+function openNewJob(){ NJ={name:'',style:'overlay',painted:true,wood:'White Oak - Select',ceil:'96',vault:false,top:'',rooms:['Kitchen'],newRoom:''}; njView(); window.scrollTo(0,0); }
+function njCalc(){ const n=NJ; let top;
+  if(n.vault){ top=parseIn(n.top); if(!(top>54)) return null; } else { const c=parseIn(n.ceil); if(!(c>56)) return null; top=c-1.5; }
+  return {top:r16(top), H:r16(top-54)}; }
+function njView(){
+  const n=NJ, calc=njCalc(), ok=n.name.trim()&&calc&&calc.H>=12;
+  document.getElementById('tabs').hidden=true;
+  main.innerHTML=`<div class="cab ed"><div class="room">NEW JOB</div><h3>${esc(n.name||'Untitled job')}</h3>
+    <label class="edf">Job name<input id="njName" placeholder="e.g. Smith Kitchen" value="${esc(n.name)}"></label>
+    <div class="edlab">Door style</div><div class="edchips"><button class="edchip${n.style==='overlay'?' on':''}" data-st="overlay">1/2" overlay</button><button class="edchip${n.style==='inset'?' on':''}" data-st="inset">Inset</button></div>
+    <div class="edlab">Finish</div><div class="edchips"><button class="edchip${n.painted?' on':''}" data-pt="1">Painted</button><button class="edchip${!n.painted?' on':''}" data-pt="0">Stained / clear</button></div>
+    ${n.painted?`<div class="tip" style="margin-top:8px">Soft maple frames · Mid Michigan Maple - Select, 3/8" MDF panels · +10% paint upcharge.</div>`
+      :`<div class="edlab">Wood (frames and doors)</div><div class="edchips">${WOODS.map(w=>`<button class="edchip${n.wood===w?' on':''}" data-wd="${esc(w)}">${esc(w.replace(' - Select',''))}</button>`).join('')}</div>`}
+    <div class="edlab">Uppers</div>
+    ${n.vault?`<label class="edf">Top of uppers from the floor (inches)<input id="njTop" inputmode="decimal" placeholder="e.g. 96" value="${esc(n.top)}"></label>`
+      :`<label class="edf">Ceiling height (inches)<input id="njCeil" inputmode="decimal" value="${esc(n.ceil)}"></label>`}
+    <label class="edchk"><input type="checkbox" id="njVault" ${n.vault?'checked':''}> Vaulted / no ceiling limit</label>
+    <div class="tip">${calc?`Uppers ${frac(calc.H)} tall · tops at ${frac(calc.top)}${n.vault?' · crown not tight to a ceiling':' (1-1/2" left for crown)'} · bottoms at 54".`:'Type a height.'}</div>
+    <div class="edlab">Rooms</div><div class="edchips">${n.rooms.map((r,i)=>`<button class="edchip on" data-rm="${i}">${esc(r)} ✕</button>`).join('')}</div>
+    <div class="edrow" style="margin-top:8px"><input id="njRoom" class="edin" placeholder="Add a room (Bath, Laundry…)" value="${esc(n.newRoom)}"><button class="edbtn ghost" id="njAddRoom">Add</button></div>
+    <div class="edrow" style="margin:22px 0 110px"><button class="edbtn" id="njSave" ${ok?'':'disabled'}>Create job</button><button class="edbtn ghost" id="njCancel">Cancel</button></div></div>`;
+  const q=i=>document.getElementById(i);
+  q('njName').oninput=e=>{ n.name=e.target.value; q('njSave').disabled=!(n.name.trim()&&njCalc()); main.querySelector('h3').textContent=n.name||'Untitled job'; };
+  main.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{ n.style=b.dataset.st; njView(); });
+  main.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{ n.painted=b.dataset.pt==='1'; njView(); });
+  main.querySelectorAll('[data-wd]').forEach(b=>b.onclick=()=>{ n.wood=b.dataset.wd; njView(); });
+  main.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{ if(n.rooms.length>1){ n.rooms.splice(+b.dataset.rm,1); njView(); } });
+  if(q('njTop')) q('njTop').onchange=e=>{ n.top=e.target.value; njView(); };
+  if(q('njCeil')) q('njCeil').onchange=e=>{ n.ceil=e.target.value; njView(); };
+  q('njVault').onchange=e=>{ n.vault=e.target.checked; njView(); };
+  q('njRoom').oninput=e=>{ n.newRoom=e.target.value; };
+  q('njAddRoom').onclick=()=>{ const r=n.newRoom.trim(); if(r&&!n.rooms.includes(r)){ n.rooms.push(r); } n.newRoom=''; njView(); };
+  q('njCancel').onclick=()=>{ NJ=null; route(); };
+  q('njSave').onclick=async()=>{
+    const c=njCalc(); if(!n.name.trim()||!c) return;
+    const id=n.name.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)+'-'+Date.now().toString(36).slice(-4);
+    const wood=n.painted?'Maple - Select':n.wood, sp=n.painted?null:wood.split(' - ')[0];
+    const job={id, name:n.name.trim(), note:(n.style==='inset'?'Inset':'1/2" overlay')+', '+(n.painted?'painted · soft maple frames':'stained · '+sp.toLowerCase()+' frames'),
+      order:Math.max(0,...JOBS.map(j=>j.order||0))+1, status:'Design', cabs:[], rooms:n.rooms.slice(),
+      mm:{wood, panel:n.painted?'3/8" MDF':'3/8" Solid'}, price:{mult:2.7,cont:0,painted:n.painted,style:n.style},
+      upperH:c.H, crownToCeiling:!n.vault, crownLF:0, endPanels:[], mmNotes:[], plans:[], renders:[], created:new Date().toISOString()};
+    if(sp) job.ffSpecies=sp;
+    NJ=null; JOBS=[...JOBS,job]; openJob(job); location.hash='office'; route();
+    try{ await FS.doc('jobs/'+id).set(packJob(job)); alertMsg(job.name+' created — add your first cabinet'); }catch(e){ alertMsg("Couldn't save the job — check the Wi-Fi."); }
+  };
+}
+async function deleteJob(btn){
+  if(!btn.dataset.arm){ btn.dataset.arm=1; btn.textContent='Tap again to delete '+JOB.name; btn.classList.add('arm'); setTimeout(()=>{ if(btn.isConnected){ delete btn.dataset.arm; btn.textContent='Delete this job'; btn.classList.remove('arm'); } },3000); return; }
+  const id=JOB.id, name=JOB.name;
+  try{ await FS.doc('jobs/'+id).delete(); await FS.doc('checks/'+id).delete().catch(()=>{}); JOB=null; lsSet('dsf-job',null); location.hash='home'; alertMsg(name+' deleted'); }
+  catch(e){ alertMsg("Couldn't delete — check the Wi-Fi."); }
+}
+
 /* ---- connect to Firebase (sign-in + database) ---- */
 const OWNER='davewshmt@gmail.com';
 const CFG={apiKey:"AIzaSyDGO1eewjeao061-Q_XmP711mF4sUoCriU",authDomain:"dsf-app-6a8f1.firebaseapp.com",projectId:"dsf-app-6a8f1",storageBucket:"dsf-app-6a8f1.firebasestorage.app",messagingSenderId:"784692220721",appId:"1:784692220721:web:99d8b4542b8236dfe55610"};
@@ -1257,7 +1319,7 @@ function adapt(fs){
 }
 function acctBar(){
   if(!AUTH||!AUTH.currentUser) return '';
-  return `<div class="acct"><button id="impBtn">Import jobs file</button><button id="expBtn">Back up jobs</button><button id="outBtn">Sign out</button></div><div class="acctmsg" id="acctmsg"></div>
+  return `<button class="sawbtn" id="newJob" style="margin-top:18px">+ New job</button><div class="acct"><button id="impBtn">Import jobs file</button><button id="expBtn">Back up jobs</button><button id="outBtn">Sign out</button></div><div class="acctmsg" id="acctmsg"></div>
     <input type="file" id="impFile" accept=".json,application/json" hidden>`;
 }
 function bindAcct(){
@@ -1269,6 +1331,7 @@ function bindAcct(){
       else if(!(e&&e.code==='auth/cancelled-popup-request')) say("Couldn't sign in — try again."); }
   };
   if($i('outBtn')) $i('outBtn').onclick=()=>AUTH.signOut();
+  if($i('newJob')) $i('newJob').onclick=openNewJob;
   if($i('impBtn')) $i('impBtn').onclick=()=>$i('impFile').click();
   if($i('impFile')) $i('impFile').onchange=async ev=>{
     const f=ev.target.files[0]; if(!f) return; say('Importing…');
@@ -1297,7 +1360,7 @@ function listenJobs(){
     dbState='ok';
     const want=(JOB&&JOB.id)||lsGet('dsf-job',null), j=JOBS.find(x=>x.id===want)||JOBS[0];
     if(!JOB || JOB.id!==j.id) openJob(j); else JOB=j;
-    if(!ED&&!AD&&!SAW) route(true);
+    if(!ED&&!AD&&!SAW&&!NJ) route(true);
   }, ()=>{ clearTimeout(timer); if(!JOB){ dbState='slow'; route(true); } });
 }
 (()=>{
@@ -1313,7 +1376,7 @@ function listenJobs(){
   });
 })();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
-addEventListener('hashchange',()=>{ ED=null; AD=null; });
+addEventListener('hashchange',()=>{ ED=null; AD=null; NJ=null; });
 
 }
 </script>
