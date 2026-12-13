@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#3a2a1e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<title>DSF Shop App</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, personal shop companion — David's own app. IDEA: a maple bench with a walnut tool tray.
+   PICTURE: the cut cards and maple frame drawings. COLOUR: maple ground, walnut ink and buttons, honey accent, sage for done.
+   TYPE: Fraunces for titles (warm), Nunito Sans for words, Barlow Condensed for saw numbers. LAYOUT: one column, walnut top bar, pill tabs. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f5eee2,#17110c);--card:light-dark(#fffaf2,#241b14);--ink:light-dark(#2e2117,#f1e6d6);--mut:light-dark(#7d6a58,#b3a08b);
+--line:light-dark(#e6d8c3,#3b2e23);--walnut:light-dark(#4a3424,#2b1f16);--honey:light-dark(#c9832f,#e3a453);--act:light-dark(#a0601f,#e3a453);
+--maple:light-dark(#ecd5ae,#7a5d3e);--mapleEdge:light-dark(#9c7a52,#c8a77c);--done:light-dark(#e5ecd9,#1f2a1b);--doneInk:light-dark(#5b7a43,#a5c98a);
+--warn:light-dark(#b5591a,#f0a35e);--ok:light-dark(#5b7a43,#a5c98a);--shadow:light-dark(0 1px 2px rgba(74,52,36,.08),0 1px 2px rgba(0,0,0,.4))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Manrope,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+.num{font-family:"Barlow Condensed",Manrope,sans-serif;font-weight:700;letter-spacing:-.2px}
+.serif{font-family:Manrope,system-ui,sans-serif}
+/* v2 look: walnut kitchen photo hero, frosted glass, Manrope, bottom nav */
+body{font-family:Manrope,system-ui,sans-serif;font-weight:500;-webkit-font-smoothing:antialiased}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.acct{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 6px}
+.acct button,.signin{font:600 14px Manrope,system-ui,sans-serif;border:1px solid var(--line,#d8cbb8);background:rgba(255,255,255,.85);color:#3a2a1e;border-radius:12px;padding:10px 14px;cursor:pointer}
+.signin{background:#c98a3c;color:#fff;border-color:#c98a3c;font-size:16px;padding:14px 20px;margin-top:14px}
+.acctmsg{margin-bottom:110px;font-size:13px;color:var(--mut,#7a6a5a);min-height:18px}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:9;background:var(--walnut);color:#f5eadb;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.bar{display:flex;align-items:center;gap:12px;padding:10px 16px;max-width:900px;margin:auto;min-height:60px}
+.mark{width:34px;height:34px;flex:none}
+.bar h1{font:700 21px/1.1 Manrope,system-ui,sans-serif;margin:0;flex:1}
+.bar .job{font-size:14px;color:#d9c2a3}
+.home-btn{border:0;background:rgba(255,255,255,.1);color:#f5eadb;border-radius:12px;padding:8px 14px;min-height:44px;font-weight:600}
+.tabs{display:flex;gap:8px;padding:0 16px 12px;max-width:900px;margin:auto;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;min-height:44px;padding:8px 18px;border-radius:999px;border:0;background:rgba(255,255,255,.08);color:#e9dac5;font-weight:600}
+.tabs button.on{background:var(--honey);color:#2e2117}
+main{max-width:900px;margin:auto;padding:10px 14px 70px}
+</style>
+<div class="top">
+  <div class="bar">
+    <button class="home-btn" id="homeBtn" hidden>‹ Home</button>
+    <svg class="mark" id="mark" viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="9" fill="#c9832f"/><path d="M9 12h22v5H24l-4 5-4-5H9z" fill="#4a3424"/><path d="M9 21h7l4 5 4-5h7v7H9z" fill="#f5eadb"/></svg>
+    <h1 id="ttl">DSF</h1>
+    <span class="job" id="jobName"></span>
+  </div>
+  <div class="tabs" id="tabs"></div>
+</div>
+<nav class="bnav" id="bnav" aria-label="Main">
+  <button data-g="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+  <button data-g="plan"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 10h7v11M10 3v4M14 21v-7h7"/></svg><span>Plan</span></button>
+  <button data-g="cut"><svg viewBox="0 0 24 24"><path d="M3 17l14-14 4 4L7 21H3zM14 6l4 4M10 10l2 2M7 13l2 2"/></svg><span>Cut</span></button>
+  <button data-g="build"><svg viewBox="0 0 24 24"><path d="M4 3h16v18H4zM8 3v18M16 3v18M8 9h8M8 15h8"/></svg><span>Build</span></button>
+  <button data-g="office"><svg viewBox="0 0 24 24"><path d="M8 4h8v3H8zM6 5H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-1M8 12h8M8 16h5"/></svg><span>Office</span></button>
+</nav>
+
+<style>
+.hello{padding:18px 2px 4px}
+.hello h2{font:700 clamp(30px,7vw,42px)/1.08 Manrope,system-ui,sans-serif;margin:0}
+.hello p{margin:6px 0 0;color:var(--mut)}
+.jobcard{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin:16px 0;box-shadow:var(--shadow)}
+.jobcard .room{font-size:13px;color:var(--mut);font-weight:700;letter-spacing:.02em}
+.jobcard h3{font:700 24px/1.15 Manrope,system-ui,sans-serif;margin:2px 0 4px}
+.jobcard .sub{color:var(--mut);font-size:15px}
+.prog{display:grid;gap:10px;margin-top:14px}
+.prow{display:grid;grid-template-columns:9em 1fr auto;align-items:center;gap:10px;font-size:15px}
+.meter{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--honey);border-radius:99px}
+.home{display:grid;gap:14px}
+.big{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:4px;text-align:left;border:0;border-radius:22px;padding:22px;min-height:150px;color:#fff;box-shadow:0 6px 18px rgba(46,33,23,.18)}
+.big b{font:700 40px/1 Manrope,system-ui,sans-serif}
+.big span{font-size:15px;opacity:.92}
+.big.office{background:repeating-linear-gradient(100deg,rgba(255,255,255,.035) 0 3px,transparent 3px 11px),linear-gradient(135deg,#5a3e2a,#3a2a1e)}
+.big.shop{background:repeating-linear-gradient(95deg,rgba(255,255,255,.06) 0 2px,transparent 2px 9px),linear-gradient(135deg,#d39a52,#b06f2a)}
+.jobs{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 16px}
+.jobchip{min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700}
+.jobchip.on{background:var(--walnut);color:#f5eadb;border-color:var(--walnut)}
+.big svg{position:absolute;right:16px;top:16px;width:46px;height:46px;opacity:.9}
+@media(min-width:700px){.home{grid-template-columns:1fr 1fr}}
+</style>
+
+<style>
+.tip{font-size:15px;color:var(--mut);margin:12px 2px}
+.banner{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:26px 0 10px;padding:12px 16px;border-radius:16px;color:#fff;font-weight:600}
+.banner .num{font-size:26px}
+.card{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin:10px 0;width:100%;text-align:left;box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent;transition:background .2s}
+.card .len{font-size:36px;line-height:1;min-width:118px;color:var(--ink)}
+.card .qty{font-size:14px;color:var(--mut);font-weight:700}
+.card .lbl{font-size:16px;font-weight:700}
+.card .sub{font-size:14px;color:var(--mut)}
+.card .note{font-size:14px;color:var(--warn);margin-top:2px}
+.card .chk{margin-left:auto;width:40px;height:40px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:20px;color:transparent;transition:transform .15s}
+.card.done{background:var(--done)}
+.card.done .len,.card.done .lbl{color:var(--doneInk);text-decoration:line-through}
+.card.done .chk{background:var(--doneInk);border-color:var(--doneInk);color:var(--card);transform:scale(1.05)}
+.sum{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;font-size:16px;box-shadow:var(--shadow)}
+.sum td,.sum th{white-space:nowrap;padding:11px 9px;border-bottom:1px solid var(--line);text-align:left}
+.sum tr:last-child td{border-bottom:0}
+.sum th{font-size:13px;color:var(--mut);font-weight:700}
+.sum td.r,.sum th.r{text-align:right;white-space:nowrap}
+.reset{margin:30px 0 0;min-height:44px;padding:8px 16px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--mut)}
+.reset.arm{border-color:var(--warn);color:var(--warn)}
+.strips{font-size:14px;color:var(--mut);margin:2px 4px 0;padding-left:18px}
+.strips li{margin:2px 0}
+.lay{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px;margin:10px 0;color:var(--ink);text-align:center;box-shadow:var(--shadow)}
+.ffsvg{max-width:100%;height:auto;display:inline-block}
+.ffsvg text{fill:var(--ink);text-anchor:middle;dominant-baseline:central;font-family:"Barlow Condensed",sans-serif;font-weight:700}
+.ffsvg .mem{fill:var(--maple);stroke:var(--mapleEdge)}
+.ffsvg text.op{fill:var(--mut);font-weight:600}
+.ffsvg text.dim{fill:var(--act)}
+.ffsvg .ph{fill:var(--walnut);opacity:.55}
+.plan{max-width:100%;height:auto;display:inline-block}
+.plan .wall{stroke:var(--ink);stroke-linecap:square}
+.plan polygon.pi{stroke:var(--mapleEdge)}
+.plan polygon.base{fill:var(--maple)}
+.plan polygon.tall{fill:light-dark(#c9a173,#8a6a46)}
+.plan polygon.appl{fill:var(--card);stroke:var(--mut)}
+.plan polygon.upper,.plan polygon.hood{fill:light-dark(rgba(201,131,47,.10),rgba(227,164,83,.12));stroke:var(--honey)}
+.plan polygon.island{fill:none;stroke:var(--mut)}
+.plan polygon.chase{fill:light-dark(#d9cfc2,#3b2e23);stroke:var(--mut)}
+.plan polygon.window{fill:light-dark(#b9d3e6,#3f5f78);stroke:none}
+.plan .tap{cursor:pointer}
+.plan text{text-anchor:middle;dominant-baseline:central;font-family:"Barlow Condensed",sans-serif;font-weight:700;fill:var(--ink);pointer-events:none}
+.plan text.upper,.plan text.hood{fill:var(--act)}
+.plan text.appl,.plan text.island,.plan text.chase,.plan text.window{fill:var(--mut);font-weight:600}
+.plan text.wn{fill:var(--mut);font-weight:600}
+.ffsvg .dh{fill:#f2c230;stroke:#4a3424;stroke-width:.12}
+</style>
+
+<style>
+.mmc{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0 6px}
+.mmc div{display:flex;align-items:baseline;gap:6px}.mmc b{font-size:28px;color:var(--act)}.mmc span{font-size:14px;color:var(--mut)}
+.dl{width:100%;margin-top:12px;min-height:52px;border:0;border-radius:14px;background:var(--walnut);color:#f5eadb;font-weight:700;font-size:17px}
+.dlmsg{font-size:14px;color:var(--mut);margin-top:8px;min-height:1em}
+.mmlist{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
+.mmrow{display:grid;grid-template-columns:2.4em auto minmax(0,1fr);gap:10px;align-items:baseline;padding:11px 14px;border-bottom:1px solid var(--line)}
+.mmrow:last-child{border-bottom:0}.mmrow .q{font-size:20px;color:var(--act)}.mmrow .sz{font-size:21px;white-space:nowrap}.mmrow .rf{font-size:15px;font-weight:600;text-align:right}
+.mmrow small{display:block;color:var(--mut);font-weight:400;font-size:13px}
+.quote .qn{font-size:clamp(44px,12vw,60px);line-height:1;color:var(--act);margin:6px 0 4px}
+.ctl{display:grid;gap:12px;margin-top:16px}
+.ctl label{display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.step{display:flex;align-items:center;gap:10px}.step b{min-width:3.2em;text-align:center;font-size:22px}
+.step button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:22px;font-weight:700}
+.tog{width:56px;height:32px;border-radius:99px;border:0;background:var(--line);position:relative;padding:0}
+.tog i{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.tog.on{background:var(--honey)}.tog.on i{left:27px}
+.prow2{display:flex;justify-content:space-between;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line);font-size:15px}
+.prow2:last-child{border-bottom:0}.prow2 b{font-size:19px;white-space:nowrap}.prow2.tot{font-weight:700;background:light-dark(#f8efe2,#2b2119)}
+.cab{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin:12px 0;box-shadow:var(--shadow)}
+.cab h3{margin:0 0 2px;font:700 20px/1.2 Manrope,system-ui,sans-serif}
+.cab .dims{font-size:26px;color:var(--act)}
+.cab .room{font-size:13px;color:var(--mut);font-weight:700}
+.cab ul{margin:8px 0 0;padding-left:18px;font-size:15px}
+.cab .check{font-size:14px;margin-top:8px;font-weight:700}
+.check.good{color:var(--ok)}.check.bad{color:var(--warn)}
+</style>
+
+<style>
+.top{background:light-dark(rgba(43,30,21,.92),rgba(20,14,10,.9));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.bar h1{font-weight:800;letter-spacing:-.3px;font-size:20px}
+.home-btn{display:none!important}
+.onhome .top{position:absolute;left:0;right:0;background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.onhome .bar h1{font-size:17px;font-weight:700;opacity:.95}
+main{padding-bottom:110px}
+.hero{position:relative;margin:-10px -14px 0;padding:92px 18px 22px;color:#fff;border-radius:0 0 30px 30px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(20,12,7,.55) 0%,rgba(20,12,7,.35) 35%,rgba(20,12,7,.88) 100%),url(bg.jpg) center 35%/cover}
+@media(min-width:930px){.hero{margin:-10px 0 0;border-radius:30px}}
+.hero .hello{padding:0 2px}
+.hero .hello h2{font-weight:800;letter-spacing:-.8px;font-size:clamp(32px,8vw,46px);color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.35)}
+.hero .hello p{color:rgba(255,245,230,.85)}
+.glass{background:rgba(255,248,238,.13);border:1px solid rgba(255,248,238,.22);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);border-radius:24px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.hero .jobcard{color:#fff;margin:18px 0 0}
+.hero .jobcard .room{color:#f0c98f;letter-spacing:.06em}
+.hero .jobcard h3{color:#fff;font-weight:800;font-size:26px;letter-spacing:-.4px}
+.hero .jobcard .sub{color:rgba(255,245,230,.8)}
+.hero .meter{background:rgba(255,255,255,.18)}
+.hero .prow span{color:rgba(255,248,238,.92)}
+.meter i{animation:grow 1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes grow{from{width:0}}
+.hero .jobs{margin:14px 0 0}
+.hero .jobchip{background:rgba(255,248,238,.12);color:#fff;border-color:rgba(255,248,238,.25);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.hero .jobchip.on{background:var(--honey);color:#2e2117;border-color:var(--honey)}
+.r3d{display:inline-flex;align-items:center;gap:8px;margin:14px 8px 0 0;padding:10px 16px;min-height:44px;border-radius:999px;background:var(--honey);color:#2e2117;font-weight:800;text-decoration:none;font-size:15px}
+.r3d svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:22px;padding:16px;min-height:112px;box-shadow:var(--shadow);transition:transform .15s}
+.tile:active{transform:scale(.97)}
+.tile svg{width:30px;height:30px;fill:none;stroke:var(--honey);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tile b{font-size:17px;font-weight:800;letter-spacing:-.2px}.tile span{font-size:13px;color:var(--mut);margin-top:-6px}
+@media(min-width:700px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.bnav{position:fixed;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));z-index:20;display:flex;gap:2px;padding:6px;border-radius:26px;
+  background:rgba(36,25,18,.9);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);box-shadow:0 10px 30px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.08);width:min(440px,calc(100% - 20px))}
+.bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:transparent;color:#cdb8a0;padding:8px 2px;border-radius:20px;min-height:56px;font-size:11.5px;font-weight:700;transition:background .2s,color .2s}
+.bnav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bnav button.on{background:var(--honey);color:#2e2117}
+.card{border-radius:20px;transition:background .2s,transform .12s}.card:active{transform:scale(.985)}
+.card.done .chk{animation:pop .3s ease-out}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.18)}100%{transform:scale(1.05)}}
+.banner{border-radius:18px;font-weight:700}
+.banner .num{letter-spacing:-.2px}
+main>*{animation:rise .35s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}}
+.tabs button{font-weight:700}
+.csk{max-width:100%;height:auto;display:inline-block;color:var(--mut)}
+.csk text{fill:var(--ink);font:600 13px Manrope,system-ui,sans-serif}
+.csk text.big{font:800 16px Manrope,system-ui,sans-serif}
+.csk text.m{fill:var(--mut);font-weight:500;font-size:12px}
+</style>
+<main id="main"></main>
+
+<script id="engine">
+{
+/* ===== DSF Standard numbers (plain math, no AI) ===== */
+const S = { T:0.700, B:0.450, F:0.75, KERF:0.125, STRIP:96, SHEET_W:48, MEMBER:1.4375,
+            BASE_RIP:22.75, UPPER_RIP:10.75 };
+const I = S.MEMBER;
+
+/* Jobs live in the artifact's database (jobs/<id>); none are built into the page. */
+
+/* ===== Helpers ===== */
+const r16 = x => Math.round(x*16)/16;
+const down16 = x => Math.floor(x*16+1e-6)/16;
+function frac(x){
+  x = r16(x); let w = Math.floor(x+1e-9), n = Math.round((x-w)*16), d = 16;
+  while(n && n%2===0){ n/=2; d/=2; }
+  if(!n) return w+'"';
+  return (w? w+'-' : '')+n+'/'+d+'"';
+}
+function ftin(x){ const f=Math.floor(x/12), i=x-f*12; return f+"' "+frac(i); }
+const sum = a => a.reduce((s,x)=>s+x,0);
+const sideDepth = c => c.sideDepth || (c.D===24 ? S.BASE_RIP : c.D===12 ? S.UPPER_RIP : down16(c.D - S.F - S.B));
+
+/* ===== Face frame ===== */
+/* Row-style frames (island, end frames): full-width rails between rows, mullions only within a row. */
+const rowRails=f=>f.rowRails||Array(f.rows.length-1).fill(I);
+function frameOf(c){
+  const f=c.frame, muls=f.muls||[];
+  if(f.rows){ const rw=f.rows.map(r=>f.ls+f.rs+sum(r.cols)+sum(r.muls||[])), W=rw[0];
+    const H=f.tr+f.br+sum(f.rows.map(r=>r.h))+sum(rowRails(f));
+    return {W, H, colH: rw.every(x=>Math.abs(x-W)<1e-3)?[H]:[-1]}; }
+  const W = f.ls + f.rs + sum(f.cols.map(k=>k.w)) + sum(muls);
+  const colH = f.cols.map(k=>{ const rails=k.rails||Array(k.ops.length-1).fill(I); return (k.open?0:f.tr) + f.br + sum(k.ops) + sum(rails); });
+  return {W, H:colH[0], colH};
+}
+function frameParts(c){
+  const out=[];
+  if(c.kind==='stile'){ out.push({w:c.stile.w, L:c.stile.L, cab:c.id, label:'stile', note:c.stile.note}); return out; }
+  const f=c.frame, {W,H}=frameOf(c), muls=f.muls||[];
+  const sc=x=>f.scribe===x||f.scribe==='both';
+  if(f.rows){
+    const btw=W-f.ls-f.rs, q=c.frameQty||1, sp=c.ffSpecies||'';
+    const push=(w,L,label,note)=>{ for(let i=0;i<q;i++) out.push({w,L,cab:c.id,label,note:note||'',sp}); };
+    push(f.ls,H,'ls',f.lsNote||f.stileNote); push(f.rs,H,'rs',f.rsNote||f.stileNote);
+    if(f.tr) push(f.tr,btw,'tr'); if(f.br) push(f.br,btw,'br');
+    rowRails(f).forEach(r=>push(r,btw,'cr'));
+    f.rows.forEach(r=>(r.muls||[]).forEach(m=>push(m,r.h,'cs',r.h<10?'Short mullion':'')));
+    return out;
+  }
+  out.push({w:f.ls, L:H, cab:c.id, label:'ls', note: sc('ls')?'Scribe stile':(f.lsNote||f.stileNote||'')});
+  out.push({w:f.rs, L:H, cab:c.id, label:'rs', note: sc('rs')?'Scribe stile (wall side)':(f.rsNote||f.stileNote||'')});
+  const between = W - f.ls - f.rs, n=f.cols.length, lastOpen=f.cols[n-1].open;
+  const trL = lastOpen ? between - f.cols[n-1].w - (muls[n-2]||0) : between;
+  if(f.tr) out.push({w:f.tr, L:trL, cab:c.id, label:'tr', note: lastOpen?'Stops at the mullion beside the open section':''});
+  if(f.br) out.push({w:f.br, L:between, cab:c.id, label:'br'});
+  muls.forEach((m,i)=>{ const toTop=f.cols[i+1]&&f.cols[i+1].open;
+    out.push({w:m, L:toTop? H-f.br : H-f.tr-f.br, cab:c.id, label: muls.length>1?'cs'+(i+1):'cs', note: toTop?'Runs up to the top':(f.mulNote||'')}); });
+  f.cols.forEach(k=>{
+    const rails=k.rails||Array(k.ops.length-1).fill(I);
+    rails.forEach(r=>out.push({w:r, L:k.w, cab:c.id, label:'cr', note: r!==I ? (f.railNote||'') : ''}));
+  });
+  return out;
+}
+
+/* ===== Boxes (sheet goods) ===== */
+function boxParts(c){
+  const P=[], T=S.T, sd=sideDepth(c);
+  const M=m=> m==='34'?(c.mat34||'34') : m==='12'?(c.mat12||'12') : m;
+  const add=(mat,strip,rip,L,qty,label,type,note,tbd)=>P.push({mat:M(mat),strip,rip,L,qty,cab:c.id,label,type,note:note||'',tbd:!!tbd});
+  if(c.kind==='stile' || c.kind==='endframe'){ /* frame only */ }
+  else if(c.kind==='island'){
+    const f=c.frame, {W,H}=frameOf(c), w=W-f.ls-f.rs, dep=r16(c.D-2*S.F), top=f.rows[0], low=f.rows[1];
+    const deckFromTop=f.tr+top.h, partH=deckFromTop, doorPartH=r16(H-f.br-deckFromTop-T);
+    add('34',dep,dep,H,2,'end panel ×2','part','Inside the mitered end frames');
+    add('34',dep,dep,r16(w),1,'bottom','part','Top flush with the top of the 5" rail · casters mount under it');
+    add('34',dep,dep,r16(w),1,'deck','part','Under the drawer row · top flush with the top of the rail');
+    const nDP=(top.muls||[]).length*2, nLP=(low.muls||[]).length*2;
+    if(nDP) add('34',dep,dep,partH,nDP,'drawer partitions ×'+nDP,'part','Two back to back behind each drawer mullion · slides mount to them');
+    if(nLP) add('34',dep,dep,doorPartH,nLP,'door partitions ×'+nLP,'part','Two back to back behind the door mullion · hinge plates on both faces');
+    if(c.shelves){ const bay=low.cols[0]+((low.muls||[])[0]? ((low.muls[0]-2*T)/2):0);
+      add('34',dep,dep-0.125,r16(bay-0.125),c.shelves,'shelf ×'+c.shelves,'shelf','One per door bay · band both long edges (doors open on both sides)'); }
+    add('34',dep,6,6,4,'corner blocks ×4','part','Triangles from offcuts · pocket-hole into the top corners · fasten the butcher block through them');
+  }
+  else if(c.kind==='base' || c.kind==='tall'){
+    const f=c.frame, {W,H}=frameOf(c), muls=f.muls||[], tall=c.kind==='tall';
+    const sideH = tall && c.crownToCeiling ? H-(f.tr-T) : H;
+    const secs = muls.length ? f.cols.map((k,i)=>{
+        let w=k.w; if(i>0) w+=(muls[i-1]-2*T)/2; if(i<f.cols.length-1) w+=(muls[i]-2*T)/2; return w; })
+      : [W-f.ls-f.rs];
+    secs.forEach((w,i)=>{
+      const nm = (c.boxNames && secs.length>1) ? ' — '+c.boxNames[i] : '';
+      add('34', sd, sd, sideH, 2, 'side ×2'+nm, 'side', i===0?c.boxNote:'');
+      if((c.blind||[]).includes(i)){ add('34', sd, sd, 0, tall?2:1, (tall?'top + bottom':'bottom')+nm, 'part', 'Blind box — runs to the wall. Size it before cutting', true);
+        add('12', null, sideH, 0, 1, 'back'+nm, 'back', 'Blind box — size it before cutting', true); return; }
+      add('34', sd, sd, r16(w), tall?2:1, (tall?'top + bottom':'bottom')+nm, 'part', tall?(c.crownToCeiling?'Top sits flush with bottom of the top rail':'Top flush with top of cabinet'):'');
+      add('12', null, sideH, r16(w+2*T), 1, 'back'+nm, 'back');
+      if(i===0 && !c.noFeet && c.D>=20){ const n=(c.stated[0]>=36?6:4)/2;
+        add('34', null, 3, sd, n, 'runner pads ×'+n, 'pad', '3" wide from rip offcuts · glue + screw under the bottom near each side · Axilo plates screw to them'); }
+      if(i===0 && c.shelves) add('34', sd, sd-0.125, r16(w-0.125), c.shelves, 'shelf'+(c.shelves>1?' ×'+c.shelves:''), 'shelf', 'Band front edge · rip 1/8" off the strip');
+    });
+  }
+  else if(c.kind==='upper'){
+    const f=c.frame, {W,H}=frameOf(c), w=W-f.ls-f.rs;
+    const sh = H - (f.br ? f.br-T : 0) - (c.crownToCeiling ? (f.tr-T) : 0);
+    add('34', sd, sd, sh, 2, 'side ×2', 'side');
+    add('34', sd, sd, r16(w), 2, 'top + bottom', 'part', c.crownToCeiling?'Top sits flush with bottom of the top rail':'Top flush with top of cabinet');
+    add('12', null, sh, r16(w+2*T), 1, 'back', 'back');
+    if(c.shelves) add('34', sd, sd-0.125, r16(w-0.125), c.shelves, 'shelf ×'+c.shelves, 'shelf', 'Band front edge · rip 1/8" off the strip');
+  }
+  else if(c.kind==='fridge'){
+    const f=c.frame, {W,H}=frameOf(c), w=W-f.ls-f.rs, k=f.cols[0];
+    const boxH = c.crownToCeiling ? k.ops[0] + 2*T : f.tr + k.ops[0] + T;  // bottom panel top flush with top of the rail over the fridge
+    add('34', sd, sd, H, 2, 'side panel ×2', 'side', 'Full height to the floor');
+    add('34', sd, sd, r16(w), 2, 'top + bottom', 'part', 'Box over the fridge');
+    add('12', null, r16(boxH), r16(w+2*T), 1, 'back', 'back', 'Over the fridge only');
+  }
+  (c.extras||[]).forEach(e=>P.push({mat:e.mat, strip:e.mat==='34'?e.rip:null, rip:e.rip, L:e.L, qty:e.qty, cab:c.id, label:e.label, type:'extra', note:e.note||''}));
+  return P;
+}
+
+/* ===== Strip + sheet count (3/4" UV birch) ===== */
+function strips(parts){
+  const by={};
+  parts.filter(p=>p.mat==='34' && !p.tbd && p.strip!=null).forEach(p=>{ for(let i=0;i<p.qty;i++)(by[p.strip]=by[p.strip]||[]).push({L:p.L, tag:p.cab}); });
+  const res=Object.keys(by).map(Number).sort((a,b)=>b-a).map(wd=>{
+    const pcs=by[wd].sort((a,b)=>b.L-a.L), st=[];
+    pcs.forEach(pc=>{
+      let s=st.find(s=>s.used + (s.pcs.length?S.KERF:0) + pc.L <= S.STRIP+1e-6);
+      if(!s){ s={used:0,pcs:[]}; st.push(s); }
+      s.used += (s.pcs.length?S.KERF:0) + pc.L; s.pcs.push(pc);
+    });
+    return {w:wd, strips:st};
+  });
+  // sheets: pack strip widths across 48" sheets
+  const widths=[]; res.forEach(r=>r.strips.forEach(()=>widths.push(r.w)));
+  widths.sort((a,b)=>b-a); const sheets=[];
+  widths.forEach(w=>{ let sh=sheets.find(s=>s.used+S.KERF+w<=S.SHEET_W+1e-6); if(!sh){sh={used:-S.KERF,w:[]};sheets.push(sh);} sh.used+=S.KERF+w; sh.w.push(w); });
+  return {res, sheets:sheets.length};
+}
+
+/* ===== Frame-to-frame clearance holes (Install.md rules) =====
+   one stile per joint · about every 10" (3 on a base) · drawer openings first, then doors · centered in openings, clear of rail joints */
+function drillPlan(c, side){
+  const f=c.frame, {H}=frameOf(c), k = side==='ls' ? f.cols[0] : f.cols[f.cols.length-1];
+  const ci = side==='ls' ? 0 : f.cols.length-1;
+  const rails=k.rails||Array(k.ops.length-1).fill(I);
+  const zones=[]; let y=f.br;
+  for(let j=k.ops.length-1;j>=0;j--){ zones.push({j, start:y, h:k.ops[j]}); y+=k.ops[j]; if(j>0) y+=rails[j-1]; }
+  const n=Math.max(3, Math.round(H/10));
+  const drawers=zones.filter(z=>z.h>=3 && z.h<=12), doors=zones.filter(z=>z.h>12);
+  const cnt=new Map(); let left=n;
+  drawers.slice(0,n).forEach(z=>{ cnt.set(z,1); left--; });
+  while(left>0 && doors.length){ const z=doors.slice().sort((a,b)=>b.h/((cnt.get(b)||0)+1)-a.h/((cnt.get(a)||0)+1))[0]; cnt.set(z,(cnt.get(z)||0)+1); left--; }
+  const holes=[];
+  cnt.forEach((q,z)=>{ for(let i=1;i<=q;i++){ const ht=z.start+z.h*i/(q+1); holes.push({col:ci, j:z.j, t:(ht-z.start)/z.h, ht:r16(ht)}); } });
+  return holes.sort((a,b)=>a.ht-b.ht);
+}
+/* ===== Mid Michigan (Allmoxy) import file — v3 fixed column layout, see standards/Mid Michigan Import.md =====
+   Inset: front = opening − 3/16"; pair = (opening − 1/4") ÷ 2 each. Fronts 6" and under get 1-1/2" rails.
+   Boxes: width = opening − 3/8" (down to 1/16"), height = opening − 1-1/4" down to 1/2", depth 21" unless set.
+   End panels ordered oversize: base/tall +1/4" W +1/2" H, upper +1/8" W; over 48" tall → DS 120 with a mid rail. */
+function openingsOf(c){
+  const out=[]; if(!c.frame) return out;
+  if(c.frame.rows){ (c.faces||[]).forEach(fc=>{ for(let n=0;n<(c.faceQty||1);n++) c.frame.rows.forEach((r,ri)=>r.cols.forEach((w,j)=>{
+      const t=fc.types[ri][j]; if(t) out.push({w,h:r.h,t,face:fc.name}); })); }); }
+  else c.frame.cols.forEach(k=>(k.types||[]).forEach((t,j)=>out.push({w:k.w,h:k.ops[j],t,boxH:k.boxH&&k.boxH[j]})));
+  return out;
+}
+function mmOrder(job){
+  const MM0=job.mm||{wood:'Maple - Select',panel:'3/8" MDF'}, ED='ED 199 - 1/16" Radius';
+  let mm=MM0, wood=MM0.wood, panel=MM0.panel, cm='';
+  const rows=[], add=(group,cells,qty,w,h,ref,d,extra)=>rows.push({group,cells,qty,w,h,ref,d,extra:extra||[],wood});
+  const door=(qty,w,h,ref)=>add('DOORS',['Standard Door',wood,panel,'DS 100','P 400','SR 550',ED,2.25,2.25,2.25,2.25,0,'None','DOORS'+cm],qty,w,h,ref,null,['None','',ref]);
+  const glass=(qty,w,h,ref)=>add('GLASS',['Glass Frame Door',wood,'DS 100-G','SR 550',ED,mm.retainer||'None',2.25,2.25,2.25,2.25,0,'None','GLASS'+cm],qty,w,h,ref,null,['None','','1',ref]);
+  const front=(qty,w,h,ref)=>{ const r=h<=6?1.5:2.25; add('DRAWER FRONTS',['5 Piece Drawer Front',wood,panel,'DF 200 (5pc. Panel)','P 400','SR 550',ED,2.25,2.25,r,r,'DRAWER FRONTS'+cm],qty,w,h,ref,null,[ref]); };
+  const box=(qty,w,h,d,scoop)=>add('DRAWER BOXES',['Dovetail Drawer Box','DRW 100','5/8" Brown Maple','1/4" Brown Maple','BE 2','1/2" Inset','Clear Finish','1-3/8" Notch','Side to Side','DRAWER BOXES'],qty,w,h,'',d,[scoop?'Y':'N']);
+  const slab=(qty,w,h,ref)=>add('DRAWER FRONTS',['Slab Drawer Front',wood,'DF 100 (Slab)',ED,'DRAWER FRONTS'+cm],qty,w,h,ref,null,[ref]);
+  const bw=o=>Math.floor((o-0.375)*16+1e-6)/16, bh=o=>Math.floor((o-1.25)*2+1e-6)/2;
+  job.cabs.forEach(c=>{ if(!c.frame) return; const dep=c.boxDepth||21;
+    mm=c.mm||MM0; wood=mm.wood; panel=mm.panel; cm=mm.comment?' - '+mm.comment:'';
+    openingsOf(c).forEach(op=>{ const t=op.t, j=0, k={boxH:null}, rf=c.id+(op.face&&op.face!=='front'&&op.face!=='end'?' '+op.face:'');
+      const ow=op.w, oh=op.h, fw=r16(ow-0.1875), fh=r16(oh-0.1875), pw=r16((ow-0.25)/2), boxH=op.boxH||bh(oh);
+      if(t==='door') door(1,fw,fh,rf);
+      else if(t==='falsedoor') door(1,fw,fh,rf+' false door');
+      else if(t==='slab'){ slab(1,fw,fh,rf); box(1,bw(ow),boxH,dep,false); }
+      else if(t==='falseslab') slab(1,fw,fh,rf+' false front');
+      else if(t==='pair') door(2,pw,fh,rf+' pair');
+      else if(t==='glass') glass(1,fw,fh,c.id);
+      else if(t==='glasspair') glass(2,pw,fh,c.id+' pair');
+      else if(t==='false') front(1,fw,fh,c.id+' false front');
+      else if(t==='tray') front(1,fw,fh,c.id+' tray');
+      else if(t==='drawer'){ front(1,fw,fh,c.id+(fh<=6?' top':'')); box(1,bw(ow),boxH,dep,false); }
+      else if(t==='trash'){ front(1,fw,fh,c.id+' trash'); box(1,bw(ow),op.boxH||14,dep,false); }
+    }); });
+  mm=MM0; wood=MM0.wood; panel=MM0.panel; cm='';
+  (job.endPanels||[]).forEach(e=>{
+    const w=e.w+(e.kind==='upper'?0.125:0.25), h=e.h+(e.kind==='upper'?0:0.5), tall=h>48;
+    add('END PANELS',['Standard Door',wood,panel,tall?'DS 120':'DS 100','P 400','SR 550','ED 100',2.5,2.5,3,5,tall?2.25:0,tall?'Top 1/2, Bottom 1/2':'None','END PANELS'],1,w,h,e.ref,null,['None','',e.ref]); });
+  // merge identical lines (same settings, size and Ref #)
+  const m=new Map(); rows.forEach(r=>{ const k=JSON.stringify([r.cells,r.w,r.h,r.d,r.extra]); if(m.has(k)) m.get(k).qty+=r.qty; else m.set(k,{...r}); });
+  const G=['DOORS','GLASS','END PANELS','DRAWER FRONTS','DRAWER BOXES'], out=[...m.values()].sort((a,b)=>G.indexOf(a.group)-G.indexOf(b.group));
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const line=r=>{ const pre=r.cells.map(q), sz=[r.qty,r.w,r.h].concat(r.d!=null?[r.d]:[]).map(q);
+    // door/glass: …comment, qty, w, h, hinge boring, hinges, [lites], ref · fronts: …, qty, w, h, ref · boxes: …, qty, w, h, d, scoop
+    return pre.concat(sz, r.extra.map(q)).join(','); };
+  const woods=[...new Set(out.map(r=>r.wood))];
+  const files=woods.map(wd=>{ const rs=out.filter(r=>r.wood===wd); return {wood:wd, rows:rs, csv:rs.map(line).join('\n')+'\n'}; });
+  return {rows:out, files, csv:files.length?files[0].csv:''};
+}
+/* ===== Pricing — standards/Pricing.md: quote = materials × 2.7, + contingency, + 10% painted =====
+   Unit costs (latest invoices): Mid Michigan $/sq ft, box formula; D&M sheets; HDL hardware; Axilo; finish; supplies. */
+const PR={ mmSqft:{'Maple - Select':17.40,'White Oak - Select':26.00}, ds120:20.13/17.40, mmTax:1.06,
+  box21:(w,h)=>19.47+0.572*w+4.077*h+0.1992*w*h, boxDepth:{18:0.93,21:1,27:1.15}, scoop:6.30,
+  sheet:{'34':50.42,'12':42,'cc':75.98,'wo34':95.68,'wo12':80}, sheetTax:1.10,
+  ffPerLF15:0.91, hingeIn:4.00+0.69, slide21:20.11, slide18:18.39, lockIn:6.88, movento27:45.40, moventoLock:4.62, bins:16.28, hwTax:1.11,
+  footAllIn:4, supplies:10, crownLF:3 };
+function priceJob(job){
+  const P=job.price||{}, mult=P.mult||2.7, cont=(P.cont||0)/100, painted=P.painted!==false;
+  const lines=[], guess=[];
+  // Mid Michigan
+  const o=mmOrder(job); let mm=0, nDoorFronts=0;
+  o.rows.forEach(r=>{
+    if(r.group==='DRAWER BOXES'){ const d=r.d||21; mm+=r.qty*(PR.box21(r.w,r.h)*(PR.boxDepth[d]||1)+(r.extra[0]==='Y'?PR.scoop:0)); }
+    else { const rate=(PR.mmSqft[r.wood]||17.40)*(r.cells[3]==='DS 120'?PR.ds120:1); mm+=r.qty*r.w*r.h/144*rate; if(r.group!=='END PANELS') nDoorFronts+=r.qty; }
+  });
+  if(o.rows.some(r=>r.cells[0]==='Slab Drawer Front')) guess.push('Slab drawer fronts priced like Shaker fronts — check the real price');
+  if(o.rows.some(r=>r.group==='GLASS')) guess.push('Glass doors priced like regular doors — check the real price');
+  if(o.rows.some(r=>r.d===27)) guess.push('27" corner boxes guessed ~15% over the 21" price');
+  lines.push(['Mid Michigan (doors, fronts, boxes, ends + tax)', mm*PR.mmTax]);
+  // sheet goods
+  const parts=job.cabs.flatMap(boxParts), st=strips(parts); let sg=st.sheets*PR.sheet['34'];
+  const area=m=>parts.filter(p=>p.mat===m&&!p.tbd).reduce((s,p)=>s+p.rip*p.L*p.qty,0)/144;
+  const nSheets=m=>{ const a=area(m); return a? Math.ceil(a/32/0.8) : 0; };
+  const s12=nSheets('12'), scc=nSheets('cc'), swo=nSheets('wo34'), swo12=nSheets('wo12');
+  sg+=s12*PR.sheet['12']+scc*PR.sheet.cc+swo*PR.sheet.wo34+swo12*PR.sheet.wo12;
+  if(swo12) guess.push('1/2" white oak ply price guessed ($80/sheet)');
+  lines.push([`Sheet goods (${st.sheets} birch${s12?` · ${s12} backs`:''}${scc?` · ${scc} combo`:''}${swo?` · ${swo} white oak`:''})`, sg*PR.sheetTax]);
+  // face frames
+  const ff=job.cabs.flatMap(frameParts).reduce((s,p)=>s+p.L/12*PR.ffPerLF15*(p.w/1.5)*(p.sp==='White oak'?1.6:1),0)*1.15;
+  if(job.cabs.some(c=>c.ffSpecies==='White oak')) guess.push('White oak frame lumber guessed at 1.6× soft maple');
+  if(painted && job.cabs.some(c=>c.ffSpecies)) guess.push('Painted +10% is applied to the whole job, including the clear-finished island');
+  lines.push(['Face frame lumber (+15%)', ff]);
+  // hardware per opening
+  let hw=0, feet=0, nCab=0;
+  job.cabs.forEach(c=>{ if(c.kind==='stile'||c.kind==='endframe') return; nCab+= (c.kind==='base'||c.kind==='tall') ? (c.frame.muls||[]).length+1 : 1;
+    const dep=c.boxDepth||21;
+    openingsOf(c).forEach(op=>{ const t=op.t, h=op.h, hinges=(w,hh)=> (hh>48&&w>13?3:2)*PR.hingeIn;
+      if(t==='door'||t==='glass') hw+=hinges(op.w,h);
+      else if(t==='pair'||t==='glasspair'||t==='pocket') hw+=2*hinges(op.w/2,h);
+      else if(t==='drawer'||t==='trash'||t==='slab') hw+= dep===27 ? PR.movento27+PR.moventoLock : (dep===18?PR.slide18:PR.slide21)+PR.lockIn + (t==='trash'?PR.bins:0);
+    });
+    if((c.kind==='base'||c.kind==='tall') && !c.noFeet && c.D>=20) feet += c.stated[0]>=36?6:4;
+  });
+  if(job.cabs.some(c=>(c.frame&&c.frame.cols||[]).some(k=>(k.types||[]).includes('pocket')))) guess.push("Jed's pocket door hardware not priced yet");
+  lines.push(['Hinges, slides, locking devices (+ tax, shipping)', hw*PR.hwTax]);
+  lines.push([`Axilo feet (${feet})`, feet*PR.footAllIn]);
+  const fin = painted ? 300+25*nCab : 150+15*nCab + (P.stained?50:0);
+  lines.push([painted?'Finish (painted)':'Finish (clear)', fin]);
+  lines.push([`Shop supplies (${nCab} boxes)`, nCab*PR.supplies]);
+  if(job.crownLF) lines.push([`Crown (${job.crownLF} ft)`, job.crownLF*PR.crownLF]);
+  (job.priceExtras||[]).forEach(e=>lines.push([e.label, e.cost]));
+  const materials=lines.reduce((s,l)=>s+l[1],0), base=materials*mult, contAmt=base*cont, paintAmt=painted?(base+contAmt)*0.10:0, quote=base+contAmt+paintAmt;
+  // lineal-foot ballpark
+  const lfRate={base:500,upper:300,tall:800,fridge:800};
+  let lf=0; job.cabs.forEach(c=>{ if(c.kind==='stile'||c.kind==='endframe'||c.kind==='island') return; const ft=(c.lf!=null?c.lf:c.stated[0]/12); lf+=ft*(c.lfRate||lfRate[c.kind]||500); });
+  const inset=(P.style||'inset')==='inset'? nDoorFronts*40 : 0, ball=(lf+inset)*(painted?1.10:1);
+  return {lines, materials, mult, cont, contAmt, painted, paintAmt, quote, base, ball, lf, inset, nDoorFronts, guess, deposit:quote/3};
+}
+globalThis.DSF={S,frac,ftin,frameOf,frameParts,boxParts,strips,sideDepth,r16,sum,drillPlan,mmOrder,priceJob,rowRails};
+}
+</script>
+
+<script>
+{
+const {S,frac,ftin,frameOf,frameParts,boxParts,strips,sideDepth,r16,sum,drillPlan,mmOrder,priceJob,rowRails}=DSF;
+const main=document.getElementById('main'), tabsEl=document.getElementById('tabs');
+/* ===== Saved jobs + synced checkmarks (artifact database) ===== */
+let JOB=null, JOBS=[], db=null, store={}, pending={}, writing=false, flushT=null, chkRef=null, unsubChk=null, dbState='loading';
+const lsGet=(k,d)=>{ try{ return JSON.parse(localStorage.getItem(k)||'null')??d; }catch(e){ return d; } };
+const lsSet=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
+const save=()=>{ if(JOB) lsSet('dsf-checks-'+JOB.id, store); };
+function setMark(id,val){ store[id]=val; pending[id]=val; save(); scheduleFlush(); }
+function scheduleFlush(){ clearTimeout(flushT); flushT=setTimeout(flush,500); }
+async function flush(){
+  if(writing || !chkRef || !Object.keys(pending).length) return;
+  const batch=pending; pending={}; writing=true;
+  try{ await chkRef.update({marks:batch}); }
+  catch(e){
+    if(e && (e.code==='invalid_argument' || e.code==='transform_error')){ try{ await chkRef.set({marks:{...store}}); }catch(e2){ pending={...batch,...pending}; } }
+    else { pending={...batch,...pending}; }
+  }
+  writing=false; if(Object.keys(pending).length) scheduleFlush();
+}
+function applyMarks(){
+  main.querySelectorAll('.card').forEach(x=>x.classList.toggle('done',!!store[x.dataset.id]));
+  if(curView()==='home') home();
+}
+function openJob(j){
+  if(unsubChk){ unsubChk(); unsubChk=null; }
+  JOB=j; lsSet('dsf-job', j.id); store=lsGet('dsf-checks-'+j.id,{}); pending={};
+  if(db){ chkRef=db.doc('checks/'+j.id);
+    unsubChk=chkRef.onSnapshot(sn=>{ const m=(sn.exists && sn.data().marks)||{}; store={...m, ...pending}; save(); applyMarks(); }, ()=>{}); }
+}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const WCOL={3:'#3b2a20',2.5:'#7a3f26',2:'#5d6b3a',1.75:'#8a6a2a',1.5:'#9a5f28',1.4375:'#5c4433'};  // walnut, cherry, olive, brass, honey oak, dark oak
+const wcol=w=>WCOL[w]||'#555';
+
+function card(id,big,qty,lbl,sub,notes){
+  return `<button class="card${store[id]?' done':''}" data-id="${esc(id)}">
+    <div class="len num">${esc(big)}</div>
+    <div><div class="qty">× ${qty}</div><div class="lbl">${esc(lbl)}</div>${sub?`<div class="sub">${esc(sub)}</div>`:''}
+    ${(notes||[]).filter(Boolean).map(n=>`<div class="note">${esc(n)}</div>`).join('')}</div>
+    <div class="chk">✓</div></button>`;
+}
+function bindCards(){
+  main.querySelectorAll('.card').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.id; setMark(id,!store[id]);
+    main.querySelectorAll('.card').forEach(x=>{ if(x.dataset.id===id) x.classList.toggle('done',!!store[id]); });
+  });
+  const r=main.querySelector('.reset'); if(r){ let armed=false; r.onclick=()=>{
+    if(!armed){ armed=true; r.classList.add('arm'); r.textContent='Tap again to clear'; setTimeout(()=>{armed=false;r.classList.remove('arm');r.textContent=r.dataset.t;},3000); return; }
+    const re=new RegExp(r.dataset.p); Object.keys(store).forEach(k=>{ if(re.test(k) && store[k]) setMark(k,false); }); route(); }; }
+}
+const resetBtn=(p,t)=>`<button class="reset" data-p="${p}" data-t="${t}">${t}</button>`;
+
+/* ---- Home ---- */
+function progress(){
+  // face frame pieces cut
+  const ff=JOB.cabs.flatMap(frameParts); let ffDone=0;
+  ff.forEach(p=>{ if(store['ff:'+(p.sp?p.sp+':':'')+p.w+':'+r16(p.L)]) ffDone++; });
+  // frames assembled
+  const fr=JOB.cabs.filter(c=>c.kind!=='stile'); const frDone=fr.filter(c=>store['fa:'+c.id]).length;
+  // sheet goods cards
+  const ids=[]; JOB.cabs.forEach(c=>boxParts(c).forEach(p=>{ if(!isStd(p)) ids.push('p:'+c.id+':'+p.label); }));
+  const sides=new Set(JOB.cabs.flatMap(boxParts).filter(isStd).map(p=>'side:'+p.strip+'|'+r16(p.L)));
+  const sg=[...ids,...sides]; const sgDone=sg.filter(k=>store[k]).length;
+  return [['Frame parts cut',ffDone,ff.length],['Frames built',frDone,fr.length],['Box parts cut',sgDone,sg.length]];
+}
+function home(){
+  const hr=new Date().getHours(), hi=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
+  if(!JOB){
+    const msg = dbState==='off' ? "Couldn't load the app's database. Check the Wi-Fi and reopen the app."
+      : dbState==='signin' ? 'Sign in with your Google account to open your jobs.'
+      : dbState==='wrong' ? 'This account isn\'t allowed. Sign out and use davewshmt@gmail.com.'
+      : dbState==='slow' ? "Can't reach your saved jobs yet — check the Wi-Fi. They'll show up on their own."
+      : dbState==='empty' ? 'No jobs saved yet. Import the jobs file Claude gave you.' : 'Opening your jobs…';
+    main.innerHTML=`<section class="hero"><div class="hello"><h2>${hi}, David.</h2><p>${esc(msg)}</p>
+      ${dbState==='signin'?'<button class="signin" id="signinBtn">Sign in with Google</button>':''}</div></section>
+      ${dbState==='signin'?'<div class="acctmsg" id="acctmsg"></div>':acctBar()}`;
+    bindAcct(); return;
+  }
+  const rl=[...new Set(JOB.cabs.map(c=>c.room))], rooms=rl.length<=2? rl.join(' + ').toLowerCase()+' · ' : '';
+  const pr=progress().map(([t,d,n])=>`<div class="prow"><span>${t}</span><div class="meter"><i style="width:${n?Math.round(d/n*100):0}%"></i></div><span class="num">${d}/${n}</span></div>`).join('');
+  const T=(go,ic,t,sub)=>`<button class="tile" data-go="${go}"><svg viewBox="0 0 24 24">${ic}</svg><b>${t}</b><span>${sub}</span></button>`;
+  main.innerHTML=`<section class="hero"><div class="hello"><h2>${hi}, David.</h2><p>Here's where ${esc(JOB.name)} stands.</p></div>
+    <div class="jobcard glass"><div class="room">ON THE BENCH</div><h3>${esc(JOB.name)}</h3>
+      <div class="sub">${JOB.cabs.length} cabinets · ${esc(rooms)}${esc(JOB.note||'')}</div><div class="prog">${pr}</div>
+      ${(JOB.renders||[]).filter(r=>/^https:\/\//.test(r.url||'')).map(r=>`<a class="r3d" href="${esc(r.url)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>${esc(r.label)}</a>`).join('')}</div>
+    ${JOBS.length>1?`<div class="jobs">${JOBS.map(j=>`<button class="jobchip${j.id===JOB.id?' on':''}" data-job="${esc(j.id)}">${esc(j.name)}</button>`).join('')}</div>`:''}</section>
+    <div class="tiles">
+      ${T('frames','<path d="M3 17l14-14 4 4L7 21H3zM14 6l4 4"/>','Face frames','Cut list by width')}
+      ${T('layout','<path d="M4 3h16v18H4zM8 3v18M16 3v18M8 9h8"/>','Frame layout','Build from the back')}
+      ${T('sheets','<path d="M3 5h18v14H3zM3 10h18M9 10v9"/>','Sheet goods','Strips, sides, boxes')}
+      ${T('plan','<path d="M3 3h18v18H3zM3 10h7v11M14 21v-7h7"/>','Floor plan','Where it all goes')}
+      ${T('mm','<path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h2M8 17h2"/>','Mid Michigan','Order file')}
+      ${T('price','<path d="M12 3v18M17 7H9.5a2.5 2.5 0 0 0 0 5h5a2.5 2.5 0 0 1 0 5H7"/>','Price','Quote + ballpark')}
+    </div>`;
+  main.insertAdjacentHTML('beforeend', acctBar()); bindAcct();
+  main.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>location.hash=b.dataset.go);
+  main.querySelectorAll('[data-job]').forEach(b=>b.onclick=()=>{ const j=JOBS.find(x=>x.id===b.dataset.job); if(j){ openJob(j); home(); } });
+}
+
+/* ---- Office: cabinet list ---- */
+function office(){
+  let h=`<div class="tip">${JOB.cabs.length} cabinets, in build order. Frame sizes are added up from the parts — a red line means they don't match the design.</div>`;
+  JOB.cabs.forEach(c=>{
+    if(c.kind==='stile'){ h+=`<div class="cab"><div class="room">${esc(c.room)}</div><h3>${esc(c.id)} · ${esc(c.name)}</h3>
+      <div class="dims num">${frac(c.stile.w)} stile × ${frac(c.stile.L)}</div></div>`; return; }
+    const {W,H,colH}=frameOf(c), f=c.frame, ok = Math.abs(W-c.stated[0])<1e-3 && Math.abs(H-c.stated[1])<1e-3 && colH.every(x=>Math.abs(x-H)<1e-3);
+    const ops= f.rows ? f.rows.map((r,i)=>`<li>Row ${i+1}: ${r.cols.map(w=>frac(w)+' × '+frac(r.h)).join(', ')}</li>`).join('')
+      : f.cols.map((k,i)=>`<li>${f.cols.length>1?'Section '+(i+1)+': ':''}${k.ops.map(o=>frac(k.w)+' × '+frac(o)).join(', ')}</li>`).join('');
+    h+=`<div class="cab"><div class="room">${esc(c.room)} · ${c.kind}</div><h3>${esc(c.id)} · ${esc(c.name)}</h3>
+      <div class="dims num">${frac(W)} W × ${frac(H)} H × ${frac(c.D)} D</div>
+      <ul><li>Stiles ${frac(f.ls)} / ${frac(f.rs)}${f.scribe?' (scribe '+f.scribe+')':''} · top rail ${frac(f.tr)}${f.br?' · bottom rail '+frac(f.br):''}${f.muls?' · mullion '+f.muls.map(frac).join(', '):''}</li>
+      <li>Openings (top → bottom):</li>${ops}${c.kind==='endframe'?'':`<li>Box sides ${frac(c.kind==='island'?c.D-1.5:sideDepth(c))} deep</li>`}${c.ffSpecies?`<li>${esc(c.ffSpecies)} frame${c.frameQty>1?' — make '+c.frameQty:''}</li>`:''}${c.frameNote?`<li>${esc(c.frameNote)}</li>`:''}</ul>
+      <div class="check ${ok?'good':'bad'}">${ok?'✓ Frame adds up':'✗ Frame doesn\'t add up: '+frac(W)+' × '+colH.map(frac).join(' / ')+' vs '+frac(c.stated[0])+' × '+frac(c.stated[1])}</div></div>`;
+  });
+  main.innerHTML=h;
+}
+
+/* ---- Office: Mid Michigan order ---- */
+function mmView(){
+  const o=mmOrder(JOB), G=['DOORS','GLASS','END PANELS','DRAWER FRONTS','DRAWER BOXES'];
+  const NAMES={'DOORS':'Doors','GLASS':'Glass doors','END PANELS':'End panels','DRAWER FRONTS':'Drawer fronts','DRAWER BOXES':'Drawer boxes'};
+  let h=`<div class="tip">Upload in <b>Firefox</b> → Import Order → leave <b>"Allow me to match the fields" unchecked</b>. One file per wood species. Hinge boring is None — you bore on the MiniPress.</div>`;
+  if((JOB.mmNotes||[]).length) h+=`<div class="cab"><h3>Not in these files</h3><ul>${JOB.mmNotes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`;
+  o.files.forEach((fl,fi)=>{
+    const cnt=g=>fl.rows.filter(r=>r.group===g).reduce((s,r)=>s+r.qty,0), present=G.filter(g=>cnt(g));
+    h+=`<div class="jobcard"><div class="room">ALLMOXY IMPORT FILE${o.files.length>1?' '+(fi+1)+' OF '+o.files.length:''}</div><h3>${esc(fl.wood)}</h3>
+      <div class="sub">${esc(JOB.name)} · ${fl.rows.length} lines</div>
+      <div class="mmc">${present.map(g=>`<div><b class="num">${cnt(g)}</b><span>${NAMES[g]}</span></div>`).join('')}</div>
+      <button class="dl" data-fi="${fi}">Download ${esc(fl.wood.split(' - ')[0])} file (.csv)</button><div class="dlmsg" id="dlmsg${fi}"></div></div>`;
+    present.forEach(g=>{
+      h+=`<div class="banner" style="background:var(--walnut)"><span class="num">${NAMES[g]}</span><span>${cnt(g)}</span></div><div class="mmlist">`;
+      fl.rows.filter(r=>r.group===g).forEach(r=>{
+        const size=frac(r.w)+' × '+frac(r.h)+(r.d!=null?' × '+frac(r.d)+' deep':'');
+        const sub = g==='END PANELS' ? (r.cells[3]+' · ordered oversize to scribe') : r.cells[0]==='Slab Drawer Front' ? 'Slab' : g==='DRAWER BOXES' ? '' : (r.cells[9]===1.5?'1-1/2" rails':'');
+        h+=`<div class="mmrow"><span class="q num">${r.qty}×</span><span class="sz num">${esc(size)}</span><span class="rf">${esc(r.ref||'')}${sub?`<small>${esc(sub)}</small>`:''}</span></div>`;
+      });
+      h+=`</div>`;
+    });
+  });
+  main.innerHTML=h;
+  main.querySelectorAll('.dl').forEach(btn=>btn.onclick=async()=>{
+    const fl=o.files[+btn.dataset.fi], msg=document.getElementById('dlmsg'+btn.dataset.fi); msg.textContent='';
+    const sfx=o.files.length>1?' - '+fl.wood.split(' - ')[0]:'';
+    try{ saveFile(JOB.name.replace(/[^A-Za-z0-9 _.-]/g,'')+' - Mid Michigan'+sfx+'.csv', fl.csv, 'text/csv'); msg.textContent='Saved to your Downloads.'; }
+    catch(e){ msg.textContent="Couldn't save the file — try again."; }
+  });
+}
+
+/* ---- Office: price ---- */
+const $=n=>'$'+Math.round(n).toLocaleString('en-US');
+function priceView(){
+  const p=priceJob(JOB), P=JOB.price||{};
+  let h=`<div class="jobcard quote"><div class="room">QUOTE · ${esc(JOB.name)}</div>
+    <div class="qn num">${$(p.quote)}</div>
+    <div class="sub">Materials ${$(p.materials)} × ${p.mult}${p.cont?` + ${Math.round(p.cont*100)}% contingency`:''}${p.painted?' + 10% painted':''} · 1/3 down ${$(p.deposit)}</div>
+    <div class="ctl">
+      <label>Multiplier<span class="step"><button data-k="mult" data-d="-0.1">−</button><b class="num">${p.mult.toFixed(1)}</b><button data-k="mult" data-d="0.1">+</button></span></label>
+      <label>Contingency<span class="step"><button data-k="cont" data-d="-5">−</button><b class="num">${Math.round(p.cont*100)}%</b><button data-k="cont" data-d="5">+</button></span></label>
+      <label>Painted (+10%)<button class="tog${p.painted?' on':''}" id="paintTog" aria-pressed="${p.painted}"><i></i></button></label>
+    </div><div class="dlmsg" id="pmsg"></div></div>
+  <div class="banner" style="background:var(--walnut)"><span class="num">Materials</span><span>${$(p.materials)}</span></div>
+  <div class="mmlist">${p.lines.map(([l,v])=>`<div class="prow2"><span>${esc(l)}</span><b class="num">${$(v)}</b></div>`).join('')}
+    <div class="prow2 tot"><span>× ${p.mult}</span><b class="num">${$(p.base)}</b></div>
+    ${p.cont?`<div class="prow2"><span>Contingency ${Math.round(p.cont*100)}%</span><b class="num">${$(p.contAmt)}</b></div>`:''}
+    ${p.painted?`<div class="prow2"><span>Painted finish +10%</span><b class="num">${$(p.paintAmt)}</b></div>`:''}
+    <div class="prow2 tot"><span>Quote</span><b class="num">${$(p.quote)}</b></div></div>
+  <div class="banner" style="background:#5c4433"><span class="num">Ballpark check</span><span>${$(p.ball)}</span></div>
+  <div class="mmlist"><div class="prow2"><span>Lineal feet ($500 base · $300 upper · $800 tall)</span><b class="num">${$(p.lf)}</b></div>
+    ${p.inset?`<div class="prow2"><span>Inset, ${p.nDoorFronts} fronts × $40</span><b class="num">${$(p.inset)}</b></div>`:''}
+    ${p.painted?`<div class="prow2"><span>Painted +10%</span><b class="num">${$((p.lf+p.inset)*0.1)}</b></div>`:''}
+    <div class="prow2 tot"><span>${Math.abs(p.ball-p.quote)/p.quote<0.12?'Close to the quote ✓':'Off from the quote by '+Math.round(Math.abs(p.ball-p.quote)/p.quote*100)+'% — worth a look'}</span><b class="num">${$(p.ball)}</b></div></div>`;
+  const notes=[...p.guess, ...(JOB.mmNotes||[]).length?['Not in the Mid Michigan file (so not priced): see the Mid Michigan tab']:[], 'Not included: countertops, sink, appliances, pulls (customer supplies), electrician/plumber'];
+  h+=`<div class="cab"><h3>Check before quoting</h3><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`;
+  main.innerHTML=h;
+  const msg=document.getElementById('pmsg');
+  const savePrice=async np=>{ JOB.price=np; priceView();
+    if(!db) return; try{ await db.doc('jobs/'+JOB.id).update({price:np}); }catch(e){ const m=document.getElementById('pmsg'); if(m) m.textContent="Couldn't save that change."; } };
+  main.querySelectorAll('.step button').forEach(b=>b.onclick=()=>{ const np={...P, mult:p.mult, cont:Math.round(p.cont*100), painted:p.painted};
+    if(b.dataset.k==='mult') np.mult=Math.max(1,Math.round((np.mult+ +b.dataset.d)*10)/10); else np.cont=Math.max(0,np.cont+ +b.dataset.d);
+    savePrice(np); });
+  document.getElementById('paintTog').onclick=()=>savePrice({...P,mult:p.mult,cont:Math.round(p.cont*100),painted:!p.painted});
+}
+
+/* ---- Shop: face frames ---- */
+function frames(){
+  const all=JOB.cabs.flatMap(frameParts), key=p=>(p.sp||'')+'|'+p.w;
+  const groups=[...new Set(all.map(key))].sort((x,y)=>{ const [sa,wa]=x.split('|'),[sb,wb]=y.split('|'); return sa.localeCompare(sb)||(+wb)-(+wa); });
+  const nm=k=>{ const [sp,w]=k.split('|'); return (sp?sp+' · ':'')+frac(+w); };
+  let h=`<div class="tip">Widest first, then longest to shortest. Write the label on each piece. Cut to exact final length.</div>
+    <table class="sum"><tr><th>Width</th><th class="r">Pieces</th><th class="r">Total</th><th class="r">+15%</th><th class="r">Sticks</th></tr>`;
+  groups.forEach(g=>{ const ps=all.filter(p=>key(p)===g), tot=ps.reduce((s,p)=>s+p.L,0);
+    h+=`<tr><td><b>${esc(nm(g))}</b></td><td class="r">${ps.length}</td><td class="r">${ftin(tot)}</td><td class="r">${(tot*1.15/12).toFixed(1)} ft</td><td class="r">${Math.ceil(tot*1.15/120)}</td></tr>`; });
+  h+=`</table>`;
+  groups.forEach(g=>{
+    const ps=all.filter(p=>key(p)===g), tot=ps.reduce((s,p)=>s+p.L,0), w=+g.split('|')[1], sp=g.split('|')[0];
+    h+=`<div class="banner" style="background:${sp?'#6b4a2b':wcol(w)}"><span class="num">${esc(nm(g))} wide</span><span>${ps.length} pcs · ${ftin(tot)}</span></div>`;
+    const lens=[...new Set(ps.map(p=>r16(p.L)))].sort((a,b)=>b-a);
+    lens.forEach(L=>{
+      const gg=ps.filter(p=>r16(p.L)===L);
+      const counts={}; gg.forEach(p=>{ const k=p.cab+' '+p.label; counts[k]=(counts[k]||0)+1; });
+      const lbl=Object.entries(counts).map(([k,n])=>n>1?k+' ×'+n:k).join(' · ');
+      const notes=[...new Set(gg.map(p=>p.note).filter(Boolean))];
+      h+=card('ff:'+(sp?sp+':':'')+w+':'+L, frac(L), gg.length, lbl, '', notes);
+    });
+  });
+  h+=resetBtn('^ff:','Clear face frame checkmarks');
+  main.innerHTML=h; bindCards();
+}
+
+/* ---- Shop: frame layout (drawn from the BACK, mirrored) ---- */
+const I=S.MEMBER;
+function layoutOf(c,minT,kv){
+  const f=c.frame, muls=f.muls||[], d=w=>w?Math.max(w,minT):0, {W,H}=frameOf(c);
+  if(f.rows){
+    const rr=rowRails(f), rowsD=f.rows.map(r=>r.h*kv), Hd=d(f.tr)+d(f.br)+sum(rowsD)+sum(rr.map(d));
+    const rowWd=r=>sum(r.cols)+sum((r.muls||[]).map(d)), Wd=d(f.ls)+d(f.rs)+Math.max(...f.rows.map(rowWd)), btw=W-f.ls-f.rs, inner=Wd-d(f.ls)-d(f.rs);
+    const P=[], O=[];
+    P.push({x:0,y:0,w:d(f.ls),h:Hd,lab:'ls',wr:f.ls,L:H,v:1});
+    P.push({x:Wd-d(f.rs),y:0,w:d(f.rs),h:Hd,lab:'rs',wr:f.rs,L:H,v:1});
+    if(f.tr) P.push({x:d(f.ls),y:0,w:inner,h:d(f.tr),lab:'tr',wr:f.tr,L:btw,ph:1});
+    if(f.br) P.push({x:d(f.ls),y:Hd-d(f.br),w:inner,h:d(f.br),lab:'br',wr:f.br,L:btw,ph:1});
+    let y=d(f.tr);
+    f.rows.forEach((r,ri)=>{ const sc=inner/rowWd(r); let x=d(f.ls);
+      r.cols.forEach((w,j)=>{ O.push({x,y,w:w*sc,h:rowsD[ri],t:frac(w)+' × '+frac(r.h),ci:ri,j}); x+=w*sc;
+        if(j<(r.muls||[]).length){ P.push({x,y,w:d(r.muls[j])*sc,h:rowsD[ri],lab:'cs',wr:r.muls[j],L:r.h,v:1,ph:1}); x+=d(r.muls[j])*sc; } });
+      y+=rowsD[ri]; if(ri<rr.length){ P.push({x:d(f.ls),y,w:inner,h:d(rr[ri]),lab:'cr',wr:rr[ri],L:btw,ph:1}); y+=d(rr[ri]); } });
+    return {W,H,Wd,Hd,P,O};
+  }
+  const rl=k=>k.rails||Array(k.ops.length-1).fill(I), n=f.cols.length, lastOpen=!!f.cols[n-1].open;
+  const sc=x=>f.scribe===x||f.scribe==='both';
+  const colD=k=>(k.open?0:d(f.tr))+d(f.br)+sum(k.ops)*kv+sum(rl(k).map(d));
+  const Hd=Math.max(...f.cols.map(colD)), Wd=d(f.ls)+d(f.rs)+sum(f.cols.map(k=>k.w))+sum(muls.map(d));
+  const fp=frameParts(c), Lof=lab=>(fp.find(p=>p.label===lab)||{}).L;
+  const P=[], O=[];
+  P.push({x:0,y:0,w:d(f.ls),h:Hd,lab:'ls',wr:f.ls,L:H,v:1,scribe:sc('ls')});
+  P.push({x:Wd-d(f.rs),y:0,w:d(f.rs),h:Hd,lab:'rs',wr:f.rs,L:H,v:1,scribe:sc('rs')});
+  const openW = lastOpen ? f.cols[n-1].w + d(muls[n-2]||0) : 0;
+  if(f.tr) P.push({x:d(f.ls),y:0,w:Wd-d(f.ls)-d(f.rs)-openW,h:d(f.tr),lab:'tr',wr:f.tr,L:Lof('tr'),ph:1});
+  if(f.br) P.push({x:d(f.ls),y:Hd-d(f.br),w:Wd-d(f.ls)-d(f.rs),h:d(f.br),lab:'br',wr:f.br,L:Lof('br'),ph:1});
+  let x=d(f.ls);
+  f.cols.forEach((k,i)=>{
+    const top=k.open?0:d(f.tr), avail=Hd-top-d(f.br), rails=rl(k), kf=(avail-sum(rails.map(d)))/sum(k.ops); let y=top;
+    k.ops.forEach((op,j)=>{ const nm=k.names&&k.names[j]; O.push({x,y,w:k.w,h:op*kf,t:(nm?nm+' ':'')+frac(k.w)+' × '+frac(op),ci:i,j}); y+=op*kf;
+      if(j<rails.length){ P.push({x,y,w:k.w,h:d(rails[j]),lab:'cr',wr:rails[j],L:k.w,ph:1}); y+=d(rails[j]); } });
+    x+=k.w;
+    if(i<muls.length){ const toTop=f.cols[i+1]&&f.cols[i+1].open, y0=toTop?0:d(f.tr);
+      P.push({x,y:y0,w:d(muls[i]),h:Hd-y0-d(f.br),lab:muls.length>1?'cs'+(i+1):'cs',wr:muls[i],L:toTop?H-f.br:H-f.tr-f.br,v:1,ph:1}); x+=d(muls[i]); }
+  });
+  return {W,H,Wd,Hd,P,O};
+}
+function frameSVG(c){
+  const {W,H}=frameOf(c), s=Math.min(330/(W+8), 520/(H+6)), minT=24/s, fs=12/s, kv=Math.min(1.9,Math.max(1,300/(H*s)));
+  const L=layoutOf(c,minT,kv), m=3.2*fs, mx=p=>L.Wd-p.x-p.w;   // mirror: seen from the back
+  const vw=L.Wd+2*m, vh=L.Hd+2*m;
+  let g='';
+  L.O.forEach(o=>{ const ox=L.Wd-o.x-o.w; const cx=ox+o.w/2, cy=o.y+o.h/2;
+    if(o.w*s > o.t.length*6.8) g+=`<text x="${cx}" y="${cy}" class="op" font-size="${fs*1.05}">${esc(o.t)}</text>`;
+    else { const [a,b]=o.t.split(' × '); g+=`<text x="${cx}" y="${cy-fs*.6}" class="op" font-size="${fs}">${esc(a)}</text><text x="${cx}" y="${cy+fs*.6}" class="op" font-size="${fs}">× ${esc(b)}</text>`; } });
+  L.P.forEach(p=>{
+    const x=mx(p), cx=x+p.w/2, cy=p.y+p.h/2, col=WCOL[p.wr]||'#777';
+    g+=`<rect x="${x}" y="${p.y}" width="${p.w}" height="${p.h}" class="mem" stroke-width="${fs*.12}"/>`;
+    if(p.ph){ const a=fs*.9,b=fs*.42;
+      if(p.v){ [p.y+fs*.5, p.y+p.h-fs*.5-a].forEach(yy=>g+=`<rect class="ph" x="${cx-b/2}" y="${yy}" width="${b}" height="${a}" rx="${b/2}"/>`); }
+      else { [x+fs*.5, x+p.w-fs*.5-a].forEach(xx=>g+=`<rect class="ph" x="${xx}" y="${cy-b/2}" width="${a}" height="${b}" rx="${b/2}"/>`); } }
+    const txt=p.lab+(p.scribe?' scribe':'')+'  '+frac(p.L);
+    if(p.v) g+=`<text x="${cx}" y="${cy}" font-size="${fs}" class="pc" transform="rotate(-90 ${cx} ${cy})">${esc(txt)}</text>`;
+    else { const fit=p.w*s > txt.length*6.6; g+=`<text x="${cx}" y="${cy}" font-size="${fs}" class="pc">${esc(fit?txt:p.lab)}</text>`; }
+  });
+  (c.drill||[]).forEach(d=>{ const st=L.P.find(p=>p.lab===d.side), sx=mx(st)+st.w/2;
+    drillPlan(c,d.side).forEach(hh=>{ const o=L.O.find(o=>o.ci===hh.col&&o.j===hh.j), yy=o.y+o.h*(1-hh.t);
+      g+=`<circle cx="${sx}" cy="${yy}" r="${fs*.45}" class="dh"/>`; }); });
+  g+=`<text x="${L.Wd/2}" y="${-1.4*fs}" font-size="${fs*1.1}" class="dim">${frac(W)} wide × ${frac(H)} tall</text>`;
+  return `<svg viewBox="${-m} ${-m} ${vw} ${vh}" width="${Math.round(vw*s)}" class="ffsvg" role="img" aria-label="${esc(c.id)} face frame from the back">${g}</svg>`;
+}
+/* ---- Corner upper: dimensioned top/bottom sketch (job field cabs[].corner) ---- */
+function cornerFig(c){
+  const k=c.corner, s=12, Q=k.sq*s, b=k.backLeg*s, f=k.frontLeg*s, R2=Math.SQRT2;
+  const wall=frac(k.sq-k.backLeg), side=frac(k.sq-k.frontLeg), front=frac(k.frontLeg*R2), back=frac(k.backLeg*R2);
+  const A='stroke="currentColor" marker-start="url(#cka)" marker-end="url(#cka)"', fc=Q-f/2, bc=b/2;
+  const svg=`<svg viewBox="-60 -60 ${Q+130} ${Q+120}" width="400" class="csk" role="img" aria-label="${esc(c.id)} corner top and bottom, dimensioned">
+  <defs><marker id="cka" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+  <rect x="0" y="0" width="${Q}" height="${Q}" fill="none" stroke="currentColor" stroke-dasharray="5 5"/>
+  <polygon points="${b},0 ${Q},0 ${Q},${Q-f} ${Q-f},${Q} 0,${Q} 0,${b}" fill="var(--maple)" stroke="var(--mapleEdge)" stroke-width="3"/>
+  <text x="${Q/2}" y="${Q/2-6}" text-anchor="middle" class="big">TOP / BOTTOM</text>
+  <text x="${Q/2}" y="${Q/2+14}" text-anchor="middle" class="m">3/4" UV birch · make 2, identical</text>
+  <text x="${Q/2}" y="${Q/2+31}" text-anchor="middle" class="m">dashed = ${frac(k.sq)} starting square</text>
+  <line x1="${b}" y1="-22" x2="${Q}" y2="-22" ${A}/><text x="${(b+Q)/2}" y="-29" text-anchor="middle">${wall} wall edge</text>
+  <line x1="-22" y1="${b}" x2="-22" y2="${Q}" ${A}/><text x="-29" y="${(b+Q)/2}" text-anchor="middle" transform="rotate(-90 -29 ${(b+Q)/2})">${wall} wall edge</text>
+  <line x1="${Q+22}" y1="0" x2="${Q+22}" y2="${Q-f}" ${A}/><text x="${Q+31}" y="${(Q-f)/2}" text-anchor="middle" transform="rotate(90 ${Q+31} ${(Q-f)/2})">${side} side</text>
+  <line x1="0" y1="${Q+22}" x2="${Q-f}" y2="${Q+22}" ${A}/><text x="${(Q-f)/2}" y="${Q+40}" text-anchor="middle">${side} side</text>
+  <text x="${fc-8}" y="${fc-8}" text-anchor="middle" transform="rotate(-45 ${fc-8} ${fc-8})">front ${front}</text>
+  <text x="${fc+10}" y="${fc+10}" text-anchor="middle" class="m" transform="rotate(-45 ${fc+10} ${fc+10})">clip at ${frac(k.frontLeg)} legs</text>
+  <text x="${bc+12}" y="${bc+12}" text-anchor="middle" transform="rotate(-45 ${bc+12} ${bc+12})">back clip ${back}</text>
+  <text x="${bc+28}" y="${bc+28}" text-anchor="middle" class="m" transform="rotate(-45 ${bc+28} ${bc+28})">${frac(k.backLeg)} legs</text>
+  <text x="-8" y="-8" text-anchor="end" class="m">wall corner</text></svg>`;
+  return `<div class="lay">${svg}<div class="tip" style="text-align:left">Wall edges run along the two walls; the back clip sits in the wall corner. From the ${frac(k.sq)} square, measure ${frac(k.backLeg)} both ways from the back corner and ${frac(k.frontLeg)} both ways from the front corner, then cut.${k.note?' '+esc(k.note):''}</div></div>`;
+}
+function layouts(){
+  let h=`<div class="tip"><b>Drawn from the BACK</b> — lay the parts face down exactly as shown. ls ends up on the right. Small dark ovals = pocket holes. Yellow dots = frame-to-frame clearance holes, centered in the opening. Members are drawn wider than real so the labels fit; openings are to size.</div>`;
+  JOB.cabs.forEach(c=>{
+    h+=`<div class="banner" data-anchor="${esc(c.id)}" style="background:var(--walnut)"><span class="num">${esc(c.id)}</span><span>${esc(c.name)}</span></div>`;
+    if(c.kind==='stile'){ h+=`<div class="tip">One ${frac(c.stile.w)} stile × ${frac(c.stile.L)} — nothing to assemble.</div>`; return; }
+    h+=`<div class="lay">${frameSVG(c)}</div>`;
+    if(c.corner) h+=cornerFig(c);
+    if((c.frameQty||1)>1) h+=`<div class="tip"><b>Make ${c.frameQty}</b>${c.ffSpecies?' · '+esc(c.ffSpecies):''}${c.frameQtyNote?' — '+esc(c.frameQtyNote):''}</div>`;
+    const parts=frameParts(c), cnt={};
+    parts.forEach(p=>{ const k=p.label+'|'+p.w+'|'+r16(p.L); cnt[k]=(cnt[k]||0)+1; });
+    h+=`<table class="sum"><tr><th>Part</th><th class="r">Width</th><th class="r">Length</th></tr>${Object.entries(cnt).map(([k,n])=>{const[l,w,L]=k.split('|');return `<tr><td>${esc(l)}${n>1?' ×'+n:''}</td><td class="r">${frac(+w)}</td><td class="r">${frac(+L)}</td></tr>`;}).join('')}</table>`;
+    const notes=[c.frame.scribe?c.frame.scribe+' is the scribe stile — wall side':'', c.layoutNote, c.frameNote].filter(Boolean);
+    h+=card('fa:'+c.id,c.id,'1','frame assembled','',notes);
+  });
+  h+=resetBtn('^fa:','Clear layout checkmarks');
+  main.innerHTML=h; bindCards();
+  if(jumpTo){ const t=[...main.querySelectorAll('[data-anchor]')].find(e=>e.dataset.anchor===jumpTo); jumpTo=null;
+    if(t) requestAnimationFrame(()=>window.scrollTo(0, t.getBoundingClientRect().top+scrollY-130)); }
+}
+
+/* ---- Shop: floor plan (top-down, front of cabinets toward the room) ---- */
+function planSVG(pl){
+  const xs=[],ys=[]; pl.items.forEach(it=>it.pts.forEach(([x,y])=>{xs.push(x);ys.push(y);})); (pl.walls||[]).forEach(w=>{xs.push(w[0],w[2]);ys.push(w[1],w[3]);});
+  const x0=Math.min(...xs)-16, x1=Math.max(...xs)+16, y0=Math.min(...ys)-16, y1=Math.max(...ys)+16;
+  const W=x1-x0, H=y1-y0, s=Math.min(340/W, 560/H), fs=11/s;
+  let g='';
+  (pl.walls||[]).forEach(w=>g+=`<line x1="${w[0]}" y1="${w[1]}" x2="${w[2]}" y2="${w[3]}" class="wall" stroke-width="${3.2/s}"/>`);
+  const order={chase:0,window:1,base:2,tall:2,appl:2,island:3,hood:4,upper:5};
+  pl.items.slice().sort((a,b)=>order[a.t]-order[b.t]).forEach(it=>{
+    const pts=it.pts.map(p=>p.join(',')).join(' '), cab=it.id&&JOB.cabs.find(c=>c.id===it.id);
+    g+=`<polygon points="${pts}" class="pi ${it.t}${cab?' tap':''}" ${cab?`data-cab="${esc(it.id)}"`:''} stroke-width="${1.2/s}" ${['upper','hood','island'].includes(it.t)?`stroke-dasharray="${4/s} ${3/s}"`:''}/>`;
+  });
+  pl.items.forEach(it=>{ if(!it.lab || it.w*s<14) return; const [lx,ly]=it.lp;
+    g+=`<text x="${lx}" y="${ly}" font-size="${(it.t==='upper'||it.t==='hood'?0.9:1)*fs}" class="pl ${it.t}">${esc(it.lab)}</text>`; });
+  (pl.wallNames||[]).forEach(([x,y,t,r])=>{ const rot = r ? ` transform="rotate(${r} ${x} ${y})"` : '';
+    g+=`<text x="${x}" y="${y}" font-size="${fs*.95}" class="wn"${rot}>${esc(t)}</text>`; });
+  return `<svg viewBox="${x0} ${y0} ${W} ${H}" width="${Math.round(W*s)}" class="plan" role="img" aria-label="${esc(pl.name)} floor plan">${g}</svg>`;
+}
+function plan(){
+  const pls=JOB.plans||[];
+  if(!pls.length){ main.innerHTML=`<div class="tip">No floor plan for this job yet.</div>`; return; }
+  let h=`<div class="tip">Looking down, walls in dark. Dashed = uppers and anything above the counter; blue = window. Tap a cabinet to see its frame.</div>`;
+  pls.forEach(pl=>{ h+=`<div class="banner" style="background:var(--walnut)"><span class="num">${esc(pl.name)}</span><span></span></div><div class="lay">${planSVG(pl)}</div>`; });
+  main.innerHTML=h;
+  main.querySelectorAll('[data-cab]').forEach(p=>p.addEventListener('click',()=>{ jumpTo=p.dataset.cab; location.hash='layout'; }));
+}
+let jumpTo=null;
+
+/* ---- Shop: sheet goods ---- */
+const MATS={'34':'3/4" UV birch','12':'1/2" UV birch','cc':'3/4" combo core','wo34':'3/4" rustic white oak ply','wo12':'1/2" white oak ply','ro':'Red oak ply (scrap)'};
+const isStd=p=>p.type==='side' && p.mat==='34' && (p.strip===S.BASE_RIP||p.strip===S.UPPER_RIP);
+function sheets(){
+  const all=JOB.cabs.flatMap(boxParts);
+  const st=strips(all);
+  const half=all.filter(p=>p.mat==='12'), cc=all.filter(p=>p.mat==='cc');
+  const halfSheets=Math.ceil(half.reduce((s,p)=>s+p.rip*p.L*p.qty,0)/(48*96)*1.15);
+  let h=`<div class="banner" style="background:#b06f2a"><span class="num">Rip first</span><span>3/4" UV birch · ${st.sheets} sheets</span></div>`;
+  st.res.forEach(r=>{
+    const std = r.w===S.BASE_RIP||r.w===S.UPPER_RIP;
+    h+=card('rip:'+r.w, frac(r.w)+' × 96"', r.strips.length, std?(r.w===S.BASE_RIP?'Base strips':'Upper strips'):'Odd width', 'Add a spare or two — extras always get used', []);
+    h+=`<ul class="strips">${r.strips.map((s,i)=>`<li>Strip ${i+1}: ${s.pcs.map(p=>frac(p.L)).join(' · ')}</li>`).join('')}</ul>`;
+  });
+  const other=[...new Set(all.filter(p=>!['34','12','cc'].includes(p.mat)).map(p=>p.mat))].map(m=>MATS[m]+' ('+[...new Set(all.filter(p=>p.mat===m).map(p=>p.cab))].join(', ')+')');
+  h+=`<div class="tip">1/2" UV birch for backs: about ${halfSheets} sheet${halfSheets>1?'s':''}. ${cc.length?'3/4" combo core: 1 sheet (flat end panels). ':''}${other.length?'Also: '+esc(other.join(' · '))+'. ':''}A 48" sheet gives 2 × 22-3/4" or 4 × 10-3/4".</div>`;
+
+  // standard sides — set the stop once
+  const sides=all.filter(isStd);
+  const keys=[...new Set(sides.map(p=>p.strip+'|'+r16(p.L)))].sort((a,b)=>{const[x1,y1]=a.split('|').map(Number),[x2,y2]=b.split('|').map(Number);return x2-x1||y2-y1;});
+  h+=`<div class="banner" style="background:#5c4433"><span class="num">Standard sides</span><span>set the stop once</span></div>`;
+  keys.forEach(k=>{ const [wd,L]=k.split('|').map(Number), g=sides.filter(p=>p.strip===wd&&r16(p.L)===L);
+    h+=card('side:'+k, frac(L), g.reduce((s,p)=>s+p.qty,0), 'off the '+frac(wd)+' strips', g.map(p=>p.cab+' ×'+p.qty).join(' · '), []); });
+
+  // one cabinet at a time
+  JOB.cabs.forEach(c=>{
+    const ps=boxParts(c).filter(p=>!isStd(p));
+    if(!ps.length) return;
+    h+=`<div class="banner" style="background:var(--walnut)"><span class="num">${esc(c.id)}</span><span>${esc(c.name)}</span></div>`;
+    if(c.corner) h+=cornerFig(c);
+    ps.forEach(p=>{
+      h+=card('p:'+c.id+':'+p.label, p.tbd?'Size TBD':frac(p.L)+' × '+frac(p.rip), p.qty, p.label, MATS[p.mat]||p.mat, [p.note]);
+    });
+  });
+  if(JOB.kicks){ const k=JOB.kicks, tot=sum(k.runs.map(r=>r.L));
+    h+=`<div class="banner" style="background:#5c4433"><span class="num">Toe kicks</span><span>5/8" solid</span></div>`;
+    h+=card('kick:total', ftin(tot), k.runs.length, 'runs · buy about '+Math.ceil(tot*1.1/12)+' ft with 10% extra',
+      k.runs.map(r=>r.run+' '+frac(r.L)).join(' · '), [k.finishedEnds?k.finishedEnds+' finished end'+(k.finishedEnds>1?'s':'')+(k.endNote?' — '+k.endNote:''):'No finished ends', 'Rip to height on site after the finished floor']); }
+  h+=resetBtn('^(rip|side|p|kick):','Clear sheet goods checkmarks');
+  main.innerHTML=h; bindCards();
+}
+
+/* ---- Routing ---- */
+const OFFTABS=[['office','Cabinet list'],['mm','Mid Michigan'],['price','Price']];
+const SHOPTABS=[['plan','Floor plan'],['frames','Face frames'],['layout','Frame layout'],['sheets','Sheet goods']];
+const CUTTABS=[['frames','Face frames'],['sheets','Sheet goods']];
+const VIEWS={home:[home,'David Schmidt Furniture',null],office:[office,'Office',OFFTABS],mm:[mmView,'Office',OFFTABS],price:[priceView,'Office',OFFTABS],
+  plan:[plan,'Floor plan',null],frames:[frames,'Cut list',CUTTABS],sheets:[sheets,'Cut list',CUTTABS],layout:[layouts,'Build',null]};
+const GROUP={home:'home',plan:'plan',frames:'cut',sheets:'cut',layout:'build',office:'office',mm:'office',price:'office'};
+const GSTART={home:'home',plan:'plan',cut:'frames',build:'layout',office:'office'};
+document.querySelectorAll('#bnav button').forEach(b=>b.onclick=()=>{ const g=b.dataset.g, cur=curView(); location.hash = GROUP[cur]===g ? GSTART[g] : (lsGet('dsf-last-'+g,null)||GSTART[g]); });
+const curView=()=>VIEWS[location.hash.slice(1)]?location.hash.slice(1):'home';
+function route(keep){
+  let v=curView(); if(!JOB && v!=='home') v='home';
+  const [fn,ttl,tabs]=VIEWS[v];
+  document.getElementById('ttl').textContent=ttl;
+  document.getElementById('jobName').textContent= v==='home'||!JOB?'':JOB.name;
+  document.getElementById('homeBtn').hidden= v==='home';
+  document.getElementById('mark').style.display= v==='home'?'':'none';
+  document.body.classList.toggle('onhome', v==='home');
+  document.querySelectorAll('#bnav button').forEach(b=>b.classList.toggle('on', b.dataset.g===GROUP[v]));
+  lsSet('dsf-last-'+GROUP[v], v);
+  tabsEl.innerHTML=(tabs||[]).map(([k,t])=>`<button data-k="${k}" class="${k===v?'on':''}">${t}</button>`).join('');
+  tabsEl.hidden=!tabs; tabsEl.querySelectorAll('button').forEach(b=>b.onclick=()=>location.hash=b.dataset.k);
+  fn(); if(!keep) window.scrollTo(0,0);
+}
+document.getElementById('homeBtn').onclick=()=>location.hash='home';
+addEventListener('hashchange',()=>route()); route();
+
+/* ---- connect to Firebase (sign-in + database) ---- */
+const OWNER='davewshmt@gmail.com';
+const CFG={apiKey:"AIzaSyDGO1eewjeao061-Q_XmP711mF4sUoCriU",authDomain:"dsf-app-6a8f1.firebaseapp.com",projectId:"dsf-app-6a8f1",storageBucket:"dsf-app-6a8f1.firebasestorage.app",messagingSenderId:"784692220721",appId:"1:784692220721:web:99d8b4542b8236dfe55610"};
+var FS=null, AUTH=null, unsubJobs=null;
+function saveFile(name,data,type){
+  const url=URL.createObjectURL(new Blob([data],{type:type||'application/octet-stream'}));
+  const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+function adapt(fs){
+  const doc=p=>{ const r=fs.doc(p); return {
+    onSnapshot:(ok,err)=>r.onSnapshot(sn=>ok({exists:sn.exists,data:()=>sn.data()}),err),
+    update:o=>r.set(o,{merge:true}), set:o=>r.set(o) }; };
+  return {doc, collection:p=>({onSnapshot:(ok,err)=>fs.collection(p).onSnapshot(sn=>ok({docs:sn.docs.map(d=>({id:d.id,data:()=>d.data()}))}),err)})};
+}
+function acctBar(){
+  if(!AUTH||!AUTH.currentUser) return '';
+  return `<div class="acct"><button id="impBtn">Import jobs file</button><button id="expBtn">Back up jobs</button><button id="outBtn">Sign out</button></div><div class="acctmsg" id="acctmsg"></div>
+    <input type="file" id="impFile" accept=".json,application/json" hidden>`;
+}
+function bindAcct(){
+  const $i=id=>document.getElementById(id), say=t=>{ const m=$i('acctmsg'); if(m) m.textContent=t; };
+  if($i('signinBtn')) $i('signinBtn').onclick=async()=>{
+    const p=new firebase.auth.GoogleAuthProvider(); say('');
+    try{ await AUTH.signInWithPopup(p); }
+    catch(e){ if(e&&/popup|operation-not-supported/.test(e.code||'')){ try{ await AUTH.signInWithRedirect(p); }catch(e2){ say("Couldn't sign in — try again."); } }
+      else if(!(e&&e.code==='auth/cancelled-popup-request')) say("Couldn't sign in — try again."); }
+  };
+  if($i('outBtn')) $i('outBtn').onclick=()=>AUTH.signOut();
+  if($i('impBtn')) $i('impBtn').onclick=()=>$i('impFile').click();
+  if($i('impFile')) $i('impFile').onchange=async ev=>{
+    const f=ev.target.files[0]; if(!f) return; say('Importing…');
+    try{
+      const d=JSON.parse(await f.text()), jobs=d.jobs||(d.cabs?[d]:[]);
+      if(!jobs.length) throw 0;
+      for(const j of jobs){ const {id,...rest}=j; if(!id||!Array.isArray(rest.cabs)) throw 0; await FS.doc('jobs/'+id).set(rest); }
+      for(const [id,marks] of Object.entries(d.checks||{})) await FS.doc('checks/'+id).set({marks},{merge:true});
+      say('Imported '+jobs.map(j=>j.name||j.id).join(', ')+'.');
+    }catch(e){ say("That file didn't import — make sure it's the jobs file from Claude."); }
+    ev.target.value='';
+  };
+  if($i('expBtn')) $i('expBtn').onclick=async()=>{
+    try{ const js=await FS.collection('jobs').get(), cs=await FS.collection('checks').get();
+      const out={jobs:js.docs.map(d=>({id:d.id,...d.data()})), checks:Object.fromEntries(cs.docs.map(d=>[d.id,d.data().marks||{}]))};
+      saveFile('DSF jobs backup '+new Date().toISOString().slice(0,10)+'.json', JSON.stringify(out,null,1), 'application/json'); say('Backup saved to your Downloads.');
+    }catch(e){ say("Couldn't make the backup — try again."); }
+  };
+}
+function listenJobs(){
+  const timer=setTimeout(()=>{ if(!JOB){ dbState='slow'; route(true); } },10000);
+  unsubJobs=FS.collection('jobs').onSnapshot(sn=>{
+    clearTimeout(timer);
+    JOBS=sn.docs.map(d=>({id:d.id, ...d.data()})).filter(j=>Array.isArray(j.cabs)).sort((a,b)=>(a.order??99)-(b.order??99)||String(a.name).localeCompare(String(b.name)));
+    if(!JOBS.length){ JOB=null; dbState='empty'; route(true); return; }
+    dbState='ok';
+    const want=(JOB&&JOB.id)||lsGet('dsf-job',null), j=JOBS.find(x=>x.id===want)||JOBS[0];
+    if(!JOB || JOB.id!==j.id) openJob(j); else JOB=j;
+    route(true);
+  }, ()=>{ clearTimeout(timer); if(!JOB){ dbState='slow'; route(true); } });
+}
+(()=>{
+  if(!window.firebase){ dbState='off'; route(true); return; }
+  firebase.initializeApp(CFG); AUTH=firebase.auth(); FS=firebase.firestore();
+  FS.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+  AUTH.getRedirectResult().catch(()=>{});
+  AUTH.onAuthStateChanged(u=>{
+    if(unsubJobs){ unsubJobs(); unsubJobs=null; } if(unsubChk){ unsubChk(); unsubChk=null; }
+    if(!u){ db=null; JOB=null; JOBS=[]; dbState='signin'; location.hash='home'; route(true); return; }
+    if((u.email||'').toLowerCase()!==OWNER){ db=null; JOB=null; dbState='wrong'; route(true); return; }
+    db=adapt(FS); dbState='loading'; route(true); listenJobs();
+  });
+})();
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+}
+</script>
+</body>
+</html>
