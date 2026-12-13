@@ -1033,6 +1033,7 @@ function sayIn(x){ const n=Math.round(x*16), whole=Math.floor(n/16); let num=n%1
   if(!num) return String(whole);
   const fr = den===2?'a half' : den===4?(num===1?'a quarter':'three quarters') : num+' '+(den===8?'eighth':'sixteenth')+(num>1?'s':'');
   return whole? whole+' and '+fr : fr; }
+const inch=x=>sayIn(x)+(Math.abs(x-1)<1e-6?' inch':' inches');
 const pcs=q=>q+(q===1?' piece':' pieces');
 function sawSteps(){
   const out=[];
@@ -1041,19 +1042,19 @@ function sawSteps(){
   const groups=[...new Set(all.map(key))].sort((x,y)=>{ const [sa,wa]=x.split('|'),[sb,wb]=y.split('|'); return sa.localeCompare(sb)||(+wb)-(+wa); });
   groups.forEach(g=>{ const ps=all.filter(p=>key(p)===g), w=+g.split('|')[1], sp=g.split('|')[0], tot=ps.reduce((s,p)=>s+p.L,0), ft=Math.ceil(tot*1.15/12);
     const sec='Face frames · '+(sp?sp+' · ':'')+frac(w);
-    out.push({id:'ffrip:'+(sp?sp+':':'')+w, sec, big:frac(w), unit:'RIP', qty:null, sub:`Frame stock · about ${ft} ft (with 15% extra)`, say:`Rip ${sayIn(w)}. About ${ft} feet.`});
+    out.push({id:'ffrip:'+(sp?sp+':':'')+w, sec, big:frac(w), unit:'RIP', qty:null, sub:`Frame stock · about ${ft} ft (with 15% extra)`, say:`Rip ${inch(w)}. About ${ft} feet.`});
     [...new Set(ps.map(p=>r16(p.L)))].sort((a,b)=>b-a).forEach(L=>{ const gg=ps.filter(p=>r16(p.L)===L), counts={};
       gg.forEach(p=>{ const k=p.cab+' '+p.label; counts[k]=(counts[k]||0)+1; });
-      out.push({id:'ff:'+(sp?sp+':':'')+w+':'+L, sec, big:frac(L), qty:gg.length, sub:Object.entries(counts).map(([k,n])=>n>1?k+' ×'+n:k).join(' · '), say:`${sayIn(L)}. ${pcs(gg.length)}.`}); });
+      out.push({id:'ff:'+(sp?sp+':':'')+w+':'+L, sec, big:frac(L), qty:gg.length, sub:Object.entries(counts).map(([k,n])=>n>1?k+' ×'+n:k).join(' · '), say:`${inch(L)}. ${pcs(gg.length)}.`}); });
   });
   // sheet goods: rip strips, standard sides, then each cabinet's parts
   const bp=JOB.cabs.flatMap(boxParts), st=strips(bp);
-  st.res.forEach(r=>out.push({id:'rip:'+r.w, sec:'Sheet goods · rip', big:frac(r.w), unit:'RIP', qty:r.strips.length, sub:'3/4" UV birch × 96" strips · add a spare', say:`Rip ${sayIn(r.w)}. ${r.strips.length} strip${r.strips.length>1?'s':''}.`}));
+  st.res.forEach(r=>out.push({id:'rip:'+r.w, sec:'Sheet goods · rip', big:frac(r.w), unit:'RIP', qty:r.strips.length, sub:'3/4" UV birch × 96" strips · add a spare', say:`Rip ${inch(r.w)}. ${r.strips.length} strip${r.strips.length>1?'s':''}.`}));
   const sides=bp.filter(isStd), keys=[...new Set(sides.map(p=>p.strip+'|'+r16(p.L)))].sort((a,b)=>{const[x1,y1]=a.split('|').map(Number),[x2,y2]=b.split('|').map(Number);return x2-x1||y2-y1;});
   keys.forEach(k=>{ const [wd,L]=k.split('|').map(Number), g=sides.filter(p=>p.strip===wd&&r16(p.L)===L), q=g.reduce((s,p)=>s+p.qty,0);
-    out.push({id:'side:'+k, sec:'Sheet goods · standard sides', big:frac(L), qty:q, sub:'off the '+frac(wd)+' strips · '+g.map(p=>p.cab+' ×'+p.qty).join(' · '), say:`${sayIn(L)}. ${pcs(q)}.`}); });
+    out.push({id:'side:'+k, sec:'Sheet goods · standard sides', big:frac(L), qty:q, sub:'off the '+frac(wd)+' strips · '+g.map(p=>p.cab+' ×'+p.qty).join(' · '), say:`${inch(L)}. ${pcs(q)}.`}); });
   JOB.cabs.forEach(c=>boxParts(c).filter(p=>!isStd(p)&&!p.tbd).forEach(p=>out.push({id:'p:'+c.id+':'+p.label, sec:'Sheet goods · '+c.id+' '+c.name,
-    big:frac(p.L), big2:frac(p.rip), qty:p.qty, sub:p.label+' · '+(MATS[p.mat]||p.mat)+(p.note?' · '+p.note:''), say:`${sayIn(p.L)} by ${sayIn(p.rip)}. ${pcs(p.qty)}.`})));
+    big:frac(p.L), big2:frac(p.rip), qty:p.qty, sub:p.label+' · '+(MATS[p.mat]||p.mat)+(p.note?' · '+p.note:''), say:`${inch(p.L)} by ${inch(p.rip)}. ${pcs(p.qty)}.`})));
   return out;
 }
 let SAW=null;
