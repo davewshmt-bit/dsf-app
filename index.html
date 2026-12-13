@@ -67,6 +67,7 @@ body{font-family:Manrope,system-ui,sans-serif;font-weight:500;-webkit-font-smoot
 .addo{margin-top:10px;padding:12px;border:1px dashed var(--line);border-radius:14px}
 .plan polygon.door{fill:light-dark(#e8dccb,#4a3b2d);stroke:var(--mut)}
 .plan text.door{fill:var(--mut);font-weight:600}
+.addh{font:800 17px Manrope,system-ui,sans-serif;color:var(--ink);margin-bottom:2px}
 .sawbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;margin:4px 0 14px;border:0;border-radius:16px;background:var(--honey);color:#fff;font:800 19px Manrope,system-ui,sans-serif;box-shadow:var(--shadow)}
 #saw{position:fixed;inset:0;z-index:200;background:#1c140e;color:#f4e9d8;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
 .sawtop{display:flex;align-items:center;justify-content:space-between;gap:10px;font:700 15px Manrope,system-ui,sans-serif;color:#d9b98f}
@@ -1375,25 +1376,33 @@ let WL=null;
 function openWalls(room){ const cur=(JOB.layouts||{})[room];
   WL={room, L: cur?JSON.parse(JSON.stringify(cur)) : {shape:'rect', walls:SHAPES.rect[1].map(n=>({name:n,len:''})), aisle:42, openings:[]}, add:{t:'window',wall:0,s:'',w:''}};
   wallsView(); window.scrollTo(0,0); }
+function wlPreview(){
+  const {room,L,add}=WL; if(!L.walls.every(w=>+w.len>0)) return '<div class="tip">Type the wall lengths to see the plan.</div>';
+  const s=parseIn(add.s), w=parseIn(add.w), ghost=(s>=0&&w>0)?{t:add.t,wall:+add.wall,s:r16(s),w:r16(w)}:null;
+  const was=JOB.layouts; JOB.layouts={...(was||{}),[room]:{...L,openings:[...(L.openings||[]),...(ghost?[ghost]:[])]}};
+  let svg=''; try{ svg=planSVG(layoutPlan(room)); }catch(e){} JOB.layouts=was;
+  return `<div class="lay">${svg}</div>`;
+}
 function wallsView(){
-  const {room,L,add}=WL, ok=L.walls.every(w=>+w.len>0);
+  const {room,L,add}=WL, ok=L.walls.every(w=>+w.len>0), what=OPEN_T[add.t].toLowerCase(), wn=L.walls[+add.wall]?L.walls[+add.wall].name:'wall';
   document.getElementById('tabs').hidden=true;
-  let prev=''; if(ok){ const was=JOB.layouts; JOB.layouts={...(was||{}),[room]:L}; try{ prev=planSVG(layoutPlan(room)); }catch(e){} JOB.layouts=was; }
   main.innerHTML=`<div class="cab ed"><div class="room">FLOOR PLAN · ${esc(JOB.name)}</div><h3>${esc(room)} walls</h3>
     <div class="edlab">Shape</div><div class="edchips">${Object.entries(SHAPES).map(([k,v])=>`<button class="edchip${L.shape===k?' on':''}" data-shape="${k}">${v[0]}</button>`).join('')}</div>
-    <div class="tip" style="margin-top:8px">Measure corner to corner. Each wall reads left → right as you face it from inside the room. A cabinet in a corner blocks that corner for the other wall.</div>
     ${L.shape==='rect'?`<div class="wlrow"><label class="edf" style="flex:1;margin:0">Width (back + front walls)<input class="edin" id="rW" inputmode="decimal" value="${L.walls[0].len?esc(frac(+L.walls[0].len)):''}"></label><label class="edf" style="flex:1;margin:0">Depth (left + right walls)<input class="edin" id="rD" inputmode="decimal" value="${L.walls[1].len?esc(frac(+L.walls[1].len)):''}"></label></div>
       <div class="edlab">Wall names</div>${L.walls.map((w,i)=>`<div class="wlrow"><input class="edin" data-wn="${i}" value="${esc(w.name)}"></div>`).join('')}`
     : L.walls.map((w,i)=>`<div class="wlrow"><input class="edin" data-wn="${i}" value="${esc(w.name)}"><input class="edin num" data-wl="${i}" inputmode="decimal" placeholder="length" value="${w.len?esc(frac(+w.len)):''}"></div>`).join('')}
     ${L.shape==='galley'?`<label class="edf">Space between the walls' cabinets (aisle)<input class="edin" id="wlAisle" inputmode="decimal" value="${esc(frac(+L.aisle||42))}"></label>`:''}
-    <div class="edlab">Windows, doors, appliances</div>
-    ${(L.openings||[]).map((o,i)=>`<div class="olist"><span><b>${esc(o.lab||OPEN_T[o.t])}</b> · ${esc(L.walls[o.wall]?L.walls[o.wall].name:'?')} · ${frac(+o.s)} from left · ${frac(+o.w)} wide</span><button class="edbtn ghost" data-odel="${i}">✕</button></div>`).join('')||'<div class="tip">None yet.</div>'}
-    <div class="addo"><div class="edchips">${Object.entries(OPEN_T).map(([k,t])=>`<button class="edchip${add.t===k?' on':''}" data-ot="${k}">${t}</button>`).join('')}</div>
-      <div class="edchips" style="margin-top:8px">${L.walls.map((w,i)=>`<button class="edchip${+add.wall===i?' on':''}" data-ow="${i}">${esc(w.name)}</button>`).join('')}</div>
-      <div class="wlrow"><input class="edin" id="oS" inputmode="decimal" placeholder="From left end" value="${esc(add.s)}"><input class="edin" id="oW" inputmode="decimal" placeholder="Width" value="${esc(add.w)}"><button class="edbtn ghost" id="oAdd">Add</button></div></div>
-    ${prev?`<div class="lay">${prev}</div>`:'<div class="tip">Type every wall length to see the plan.</div>'}
+    ${ok?'':'<div id="wlPrev">'+wlPreview()+'</div>'}
+    ${(L.openings||[]).length?`<div class="edlab">On the plan</div>`+L.openings.map((o,i)=>`<div class="olist"><span><b>${esc(o.lab||OPEN_T[o.t])}</b> · ${esc(L.walls[o.wall]?L.walls[o.wall].name:'?')} · starts ${frac(+o.s)} from the left corner · ${frac(+o.w)} wide</span><button class="edbtn ghost" data-odel="${i}">✕</button></div>`).join(''):''}
+    ${ok?`<div class="addo"><div class="addh">Add a window, door or appliance</div>
+      <div class="edlab">1 · What is it?</div><div class="edchips">${Object.entries(OPEN_T).map(([k,t])=>`<button class="edchip${add.t===k?' on':''}" data-ot="${k}">${t}</button>`).join('')}</div>
+      <div class="edlab">2 · Which wall is it on?</div><div class="edchips">${L.walls.map((w,i)=>`<button class="edchip${+add.wall===i?' on':''}" data-ow="${i}">${esc(w.name)}</button>`).join('')}</div>
+      <div class="edlab">3 · Where is it?</div><div class="tip" style="margin:0 0 8px">Stand in the room facing the ${esc(wn.toLowerCase())}. Measure from its <b>left corner</b> to the near edge of the ${esc(what)}${add.t==='window'||add.t==='door'?' (outside of the trim)':''}.</div>
+      <div class="wlrow"><label class="edf" style="flex:1;margin:0">From left corner<input class="edin" id="oS" inputmode="decimal" placeholder="e.g. 32" value="${esc(add.s)}"></label><label class="edf" style="flex:1;margin:0">${esc(OPEN_T[add.t])} width<input class="edin" id="oW" inputmode="decimal" placeholder="e.g. 36" value="${esc(add.w)}"></label></div>
+      <div id="wlPrev">${wlPreview()}</div>
+      <button class="sawbtn" id="oAdd" style="margin:12px 0 0">Add ${esc(what)}</button></div>`:''}
     <div class="edrow" style="margin:18px 0 110px"><button class="edbtn" id="wlSave" ${ok?'':'disabled'}>Save walls</button><button class="edbtn ghost" id="wlCancel">Cancel</button></div></div>`;
-  const q=i=>document.getElementById(i);
+  const q=i=>document.getElementById(i), prev=()=>{ if(q('wlPrev')) q('wlPrev').innerHTML=wlPreview(); };
   main.querySelectorAll('[data-shape]').forEach(b=>b.onclick=()=>{ const k=b.dataset.shape, nm=SHAPES[k][1];
     L.walls=nm.map((n,i)=>({name:(L.walls[i]&&!Object.values(SHAPES).some(s=>s[1].includes(L.walls[i].name)))?L.walls[i].name:n, len:L.walls[i]?L.walls[i].len:''})); L.shape=k;
     L.openings=(L.openings||[]).filter(o=>+o.wall<nm.length); if(+add.wall>=nm.length) add.wall=0; wallsView(); });
@@ -1404,9 +1413,9 @@ function wallsView(){
   if(q('wlAisle')) q('wlAisle').onchange=e=>{ const v=parseIn(e.target.value); if(v>0) L.aisle=r16(v); wallsView(); };
   main.querySelectorAll('[data-ot]').forEach(b=>b.onclick=()=>{ add.t=b.dataset.ot; wallsView(); });
   main.querySelectorAll('[data-ow]').forEach(b=>b.onclick=()=>{ add.wall=+b.dataset.ow; wallsView(); });
-  q('oS').oninput=e=>{ add.s=e.target.value; }; q('oW').oninput=e=>{ add.w=e.target.value; };
-  q('oAdd').onclick=()=>{ const s=parseIn(add.s), w=parseIn(add.w); if(!(s>=0)||!(w>0)){ alertMsg('Type where it starts and how wide it is.'); return; }
-    L.openings=[...(L.openings||[]), {t:add.t, wall:+add.wall, s:r16(s), w:r16(w)}]; add.s=''; add.w=''; wallsView(); };
+  if(q('oS')){ q('oS').oninput=e=>{ add.s=e.target.value; prev(); }; q('oW').oninput=e=>{ add.w=e.target.value; prev(); };
+    q('oAdd').onclick=()=>{ const s=parseIn(add.s), w=parseIn(add.w); if(!(s>=0)||!(w>0)){ alertMsg('Type both numbers: from the left corner, and the width.'); return; }
+      L.openings=[...(L.openings||[]), {t:add.t, wall:+add.wall, s:r16(s), w:r16(w)}]; add.s=''; add.w=''; alertMsg(OPEN_T[add.t]+' added — tap Save walls when you\'re done'); wallsView(); }; }
   main.querySelectorAll('[data-odel]').forEach(b=>b.onclick=()=>{ L.openings.splice(+b.dataset.odel,1); wallsView(); });
   q('wlCancel').onclick=()=>{ WL=null; route(); };
   q('wlSave').onclick=async()=>{ const layouts={...(JOB.layouts||{}),[room]:L}; JOB.layouts=layouts; WL=null; route();
