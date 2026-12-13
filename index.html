@@ -1316,24 +1316,32 @@ async function deleteJob(btn){
 }
 
 /* ===== Walls → floor plan (typed from the field measure); cabinets snap onto walls ===== */
-const SHAPES={one:['One wall',['Back wall']],L:['L-shape',['Left wall','Back wall']],U:['U-shape',['Left wall','Back wall','Right wall']],galley:['Galley',['Wall A','Wall B']]};
+const SHAPES={rect:['Rectangle room',['Back wall','Right wall','Front wall','Left wall']],one:['One wall',['Back wall']],L:['L-shape',['Left wall','Back wall']],U:['U-shape',['Left wall','Back wall','Right wall']],galley:['Galley',['Wall A','Wall B']]};
 const OPEN_T={window:'Window',door:'Door',range:'Range',fridge:'Fridge',dw:'Dishwasher',appl:'Other appliance'};
 const lvl=c=>c.kind==='upper'?'up':(c.kind==='tall'||c.kind==='fridge')?'both':'floor';
 function wallGeom(L){
   const w=L.walls.map(x=>+x.len||0), G=(+L.aisle||42)+48;
   if(L.shape==='one') return [{o:[0,0],u:[1,0],n:[0,1]}];
+  if(L.shape==='rect') return [{o:[0,0],u:[1,0],n:[0,1]},{o:[w[0],0],u:[0,1],n:[-1,0]},{o:[w[0],w[1]],u:[-1,0],n:[0,-1]},{o:[0,w[1]],u:[0,-1],n:[1,0]}];
   if(L.shape==='L') return [{o:[0,w[0]],u:[0,-1],n:[1,0]},{o:[0,0],u:[1,0],n:[0,1]}];
   if(L.shape==='U') return [{o:[0,w[0]],u:[0,-1],n:[1,0]},{o:[0,0],u:[1,0],n:[0,1]},{o:[w[1],0],u:[0,1],n:[-1,0]}];
   return [{o:[0,0],u:[1,0],n:[0,1]},{o:[0,G],u:[1,0],n:[0,-1]}];
 }
 const wP=(g,s,d)=>[r16(g.o[0]+g.u[0]*s+g.n[0]*d), r16(g.o[1]+g.u[1]*s+g.n[1]*d)];
 const wRect=(g,s,w,d0,d1)=>[wP(g,s,d0),wP(g,s+w,d0),wP(g,s+w,d1),wP(g,s,d1)];
-function cornerBlocks(L,wi){ // the earlier wall owns each corner
-  if((L.shape==='L'||L.shape==='U')&&wi>=1) return [{s:0,e:24,lv:'floor'},{s:0,e:12,lv:'up'}];
-  return [];
+const ADJ={one:[],galley:[],L:[[0,1]],U:[[0,1],[1,2]],rect:[[0,1],[1,2],[2,3],[3,0]]};
+const lvMatch=(c,level)=>{ const l=lvl(c); return l==='both'||level==='both'||l===level; };
+function cornerBlocks(room,wi,level,skip){ // a cabinet in a corner blocks the neighboring wall's end of that corner
+  const L=JOB.layouts[room], out=[], LD=level==='up'?12:24, len=w=>+L.walls[w].len;
+  const cabs=w=>JOB.cabs.filter(c=>c.room===room&&c.wall===w&&c.at!=null&&c.id!==skip&&lvMatch(c,level));
+  (ADJ[L.shape]||[]).forEach(([a,b])=>{
+    if(b===wi) cabs(a).forEach(c=>{ if(c.at+c.stated[0]>len(a)-LD+1e-6) out.push({s:0,e:c.D||LD}); });
+    if(a===wi) cabs(b).forEach(c=>{ if(c.at<LD-1e-6) out.push({s:len(wi)-(c.D||LD),e:len(wi)}); });
+  });
+  return out;
 }
 function blockers(room,wi,level,skipId){
-  const L=JOB.layouts[room], out=cornerBlocks(L,wi).filter(b=>b.lv===level);
+  const L=JOB.layouts[room], out=cornerBlocks(room,wi,level,skipId);
   (L.openings||[]).filter(o=>+o.wall===wi).forEach(o=>{ const t=o.t, s=+o.s, e=s+(+o.w);
     if(t==='door'||t==='fridge'||(t==='window'&&level==='up')||(t==='range')||(level==='floor'&&(t==='dw'||t==='appl'))) out.push({s,e}); });
   JOB.cabs.filter(c=>c.room===room&&c.wall===wi&&c.id!==skipId&&c.at!=null).forEach(c=>{ const l=lvl(c);
@@ -1365,7 +1373,7 @@ function layoutPlan(room){
 /* ---- walls editor ---- */
 let WL=null;
 function openWalls(room){ const cur=(JOB.layouts||{})[room];
-  WL={room, L: cur?JSON.parse(JSON.stringify(cur)) : {shape:'L', walls:SHAPES.L[1].map(n=>({name:n,len:''})), aisle:42, openings:[]}, add:{t:'window',wall:0,s:'',w:''}};
+  WL={room, L: cur?JSON.parse(JSON.stringify(cur)) : {shape:'rect', walls:SHAPES.rect[1].map(n=>({name:n,len:''})), aisle:42, openings:[]}, add:{t:'window',wall:0,s:'',w:''}};
   wallsView(); window.scrollTo(0,0); }
 function wallsView(){
   const {room,L,add}=WL, ok=L.walls.every(w=>+w.len>0);
@@ -1373,8 +1381,10 @@ function wallsView(){
   let prev=''; if(ok){ const was=JOB.layouts; JOB.layouts={...(was||{}),[room]:L}; try{ prev=planSVG(layoutPlan(room)); }catch(e){} JOB.layouts=was; }
   main.innerHTML=`<div class="cab ed"><div class="room">FLOOR PLAN · ${esc(JOB.name)}</div><h3>${esc(room)} walls</h3>
     <div class="edlab">Shape</div><div class="edchips">${Object.entries(SHAPES).map(([k,v])=>`<button class="edchip${L.shape===k?' on':''}" data-shape="${k}">${v[0]}</button>`).join('')}</div>
-    <div class="tip" style="margin-top:8px">Measure corner to corner. Each wall reads left → right as you face it${L.shape==='L'||L.shape==='U'?'; corners belong to the earlier wall':''}.</div>
-    ${L.walls.map((w,i)=>`<div class="wlrow"><input class="edin" data-wn="${i}" value="${esc(w.name)}"><input class="edin num" data-wl="${i}" inputmode="decimal" placeholder="length" value="${w.len?esc(frac(+w.len)):''}"></div>`).join('')}
+    <div class="tip" style="margin-top:8px">Measure corner to corner. Each wall reads left → right as you face it from inside the room. A cabinet in a corner blocks that corner for the other wall.</div>
+    ${L.shape==='rect'?`<div class="wlrow"><label class="edf" style="flex:1;margin:0">Width (back + front walls)<input class="edin" id="rW" inputmode="decimal" value="${L.walls[0].len?esc(frac(+L.walls[0].len)):''}"></label><label class="edf" style="flex:1;margin:0">Depth (left + right walls)<input class="edin" id="rD" inputmode="decimal" value="${L.walls[1].len?esc(frac(+L.walls[1].len)):''}"></label></div>
+      <div class="edlab">Wall names</div>${L.walls.map((w,i)=>`<div class="wlrow"><input class="edin" data-wn="${i}" value="${esc(w.name)}"></div>`).join('')}`
+    : L.walls.map((w,i)=>`<div class="wlrow"><input class="edin" data-wn="${i}" value="${esc(w.name)}"><input class="edin num" data-wl="${i}" inputmode="decimal" placeholder="length" value="${w.len?esc(frac(+w.len)):''}"></div>`).join('')}
     ${L.shape==='galley'?`<label class="edf">Space between the walls' cabinets (aisle)<input class="edin" id="wlAisle" inputmode="decimal" value="${esc(frac(+L.aisle||42))}"></label>`:''}
     <div class="edlab">Windows, doors, appliances</div>
     ${(L.openings||[]).map((o,i)=>`<div class="olist"><span><b>${esc(o.lab||OPEN_T[o.t])}</b> · ${esc(L.walls[o.wall]?L.walls[o.wall].name:'?')} · ${frac(+o.s)} from left · ${frac(+o.w)} wide</span><button class="edbtn ghost" data-odel="${i}">✕</button></div>`).join('')||'<div class="tip">None yet.</div>'}
@@ -1389,6 +1399,8 @@ function wallsView(){
     L.openings=(L.openings||[]).filter(o=>+o.wall<nm.length); if(+add.wall>=nm.length) add.wall=0; wallsView(); });
   main.querySelectorAll('[data-wn]').forEach(i=>i.onchange=e=>{ L.walls[+i.dataset.wn].name=e.target.value||'Wall'; wallsView(); });
   main.querySelectorAll('[data-wl]').forEach(i=>i.onchange=e=>{ const v=parseIn(e.target.value); L.walls[+i.dataset.wl].len=v>0?r16(v):''; wallsView(); });
+  if(q('rW')) q('rW').onchange=e=>{ const v=parseIn(e.target.value); L.walls[0].len=L.walls[2].len=v>0?r16(v):''; wallsView(); };
+  if(q('rD')) q('rD').onchange=e=>{ const v=parseIn(e.target.value); L.walls[1].len=L.walls[3].len=v>0?r16(v):''; wallsView(); };
   if(q('wlAisle')) q('wlAisle').onchange=e=>{ const v=parseIn(e.target.value); if(v>0) L.aisle=r16(v); wallsView(); };
   main.querySelectorAll('[data-ot]').forEach(b=>b.onclick=()=>{ add.t=b.dataset.ot; wallsView(); });
   main.querySelectorAll('[data-ow]').forEach(b=>b.onclick=()=>{ add.wall=+b.dataset.ow; wallsView(); });
