@@ -50,6 +50,8 @@ body{font-family:Manrope,system-ui,sans-serif;font-weight:500;-webkit-font-smoot
 .edsvg{max-width:100%;height:auto}.edfr{fill:var(--maple);stroke:var(--mapleEdge);stroke-width:1.5}
 .edop{fill:var(--card);stroke:var(--mapleEdge)}.edl{stroke:var(--mapleEdge);stroke-dasharray:3 3}.edt{fill:var(--ink);font:600 11px Manrope,system-ui,sans-serif}
 .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--walnut);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.edbtn.del{margin-left:auto;color:var(--mut)}.edbtn.arm{background:#b3412e;color:#fff;border-color:#b3412e}
+.edbtn:disabled{opacity:.4}
 .sawbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;margin:4px 0 14px;border:0;border-radius:16px;background:var(--honey);color:#fff;font:800 19px Manrope,system-ui,sans-serif;box-shadow:var(--shadow)}
 #saw{position:fixed;inset:0;z-index:200;background:#1c140e;color:#f4e9d8;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
 .sawtop{display:flex;align-items:center;justify-content:space-between;gap:10px;font:700 15px Manrope,system-ui,sans-serif;color:#d9b98f}
@@ -340,6 +342,18 @@ function boxParts(c){
   else if(c.kind==='base' || c.kind==='tall'){
     const f=c.frame, {W,H}=frameOf(c), muls=f.muls||[], tall=c.kind==='tall';
     const sideH = tall && c.crownToCeiling ? H-(f.tr-T) : H;
+    if(muls.length && !(c.blind||[]).length){
+      const w=W-f.ls-f.rs, nP=muls.length*2, partH=r16(sideH-f.br-(tall?T:0));
+      add('34', sd, sd, sideH, 2, 'side ×2', 'side', c.boxNote||'');
+      add('34', sd, sd, partH, nP, 'partitions ×'+nP, 'side', 'Two back to back behind each mullion · sit on the bottom'+(tall?', under the top':'')+' · flush with the mullion edges');
+      add('34', sd, sd, r16(w), tall?2:1, (tall?'top + bottom':'bottom')+' (full width)', 'part', tall?(c.crownToCeiling?'Top sits flush with bottom of the top rail':'Top flush with top of cabinet'):'One piece under every section');
+      add('12', null, sideH, r16(w+2*T), 1, 'back (full width)', 'back');
+      if(!c.noFeet && c.D>=20){ const n=(c.stated[0]>=36?6:4)/2;
+        add('34', null, 3, sd, n, 'runner pads ×'+n, 'pad', '3" wide from rip offcuts · glue + screw under the bottom · Axilo plates screw to them'); }
+      if(c.shelves){ const bays=f.cols.map((k,i)=>({i,w:k.w,door:(k.types||[]).some(t=>/door|pair|glass/.test(t))})); const sel=bays.filter(b=>b.door); (sel.length?sel:[bays[0]]).forEach(b=>
+        add('34', sd, sd-0.125, r16(b.w-0.125), c.shelves, 'shelf'+(c.shelves>1?' ×'+c.shelves:'')+(f.cols.length>1?' — section '+(b.i+1):''), 'shelf', 'Band front edge · rip 1/8" off the strip')); }
+      return P;
+    }
     const secs = muls.length ? f.cols.map((k,i)=>{
         let w=k.w; if(i>0) w+=(muls[i-1]-2*T)/2; if(i<f.cols.length-1) w+=(muls[i]-2*T)/2; return w; })
       : [W-f.ls-f.rs];
@@ -359,6 +373,7 @@ function boxParts(c){
     const f=c.frame, {W,H}=frameOf(c), w=W-f.ls-f.rs;
     const sh = H - (f.br ? f.br-T : 0) - (c.crownToCeiling ? (f.tr-T) : 0);
     add('34', sd, sd, sh, 2, 'side ×2', 'side');
+    if((f.muls||[]).length){ const nP=f.muls.length*2; add('34', sd, sd, r16(sh-2*T), nP, 'partitions ×'+nP, 'side', 'Two back to back behind each mullion · between the top and bottom'); }
     add('34', sd, sd, r16(w), 2, 'top + bottom', 'part', c.crownToCeiling?'Top sits flush with bottom of the top rail':'Top flush with top of cabinet');
     add('12', null, sh, r16(w+2*T), 1, 'back', 'back');
     if(c.shelves) add('34', sd, sd-0.125, r16(w-0.125), c.shelves, 'shelf ×'+c.shelves, 'shelf', 'Band front edge · rip 1/8" off the strip');
@@ -643,9 +658,14 @@ function office(){
       <ul><li>Stiles ${frac(f.ls)} / ${frac(f.rs)}${f.scribe?' (scribe '+f.scribe+')':''} · top rail ${frac(f.tr)}${f.br?' · bottom rail '+frac(f.br):''}${f.muls?' · mullion '+f.muls.map(frac).join(', '):''}</li>
       <li>Openings (top → bottom):</li>${ops}${c.kind==='endframe'?'':`<li>Box sides ${frac(c.kind==='island'?c.D-1.5:sideDepth(c))} deep</li>`}${c.ffSpecies?`<li>${esc(c.ffSpecies)} frame${c.frameQty>1?' — make '+c.frameQty:''}</li>`:''}${c.frameNote?`<li>${esc(c.frameNote)}</li>`:''}</ul>
       <div class="check ${ok?'good':'bad'}">${ok?'✓ Frame adds up':'✗ Frame doesn\'t add up: '+frac(W)+' × '+colH.map(frac).join(' / ')+' vs '+frac(c.stated[0])+' × '+frac(c.stated[1])}</div>
-      ${db&&canEdit(c)?`<div class="edrow"><button class="edbtn" data-edit="${esc(c.id)}">Edit</button>${(JOB.history||[]).some(x=>x.cab&&x.cab.id===c.id)?`<button class="edbtn ghost" data-undo="${esc(c.id)}">Undo last change</button>`:''}</div>`:''}</div>`;
+      ${db?`<div class="edrow">${canEdit(c)?`<button class="edbtn" data-edit="${esc(c.id)}">Edit</button>`:''}${(JOB.history||[]).some(x=>hid(x)===c.id)?`<button class="edbtn ghost" data-undo="${esc(c.id)}">Undo last change</button>`:''}<button class="edbtn ghost del" data-del="${esc(c.id)}">Delete</button></div>`:''}</div>`;
   });
+  if(db){ const gone=(JOB.history||[]).filter(x=>x.cab&&!JOB.cabs.some(c=>c.id===hid(x))).filter((x,i,a)=>a.findIndex(y=>hid(y)===hid(x))===i);
+    if(gone.length) h=`<div class="edrow" style="flex-wrap:wrap;margin-bottom:6px">${gone.map(x=>`<button class="edbtn ghost" data-undo="${esc(hid(x))}">Undo delete ${esc(hid(x))}</button>`).join('')}</div>`+h;
+    h+=`<button class="sawbtn" id="addCab" style="margin:18px 0 110px">+ Add cabinet</button>`; }
   main.innerHTML=h;
+  if(document.getElementById('addCab')) document.getElementById('addCab').onclick=openAdd;
+  main.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteCab(b.dataset.del,b));
   main.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEditor(b.dataset.edit));
   main.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>undoCab(b.dataset.undo));
 }
@@ -1012,7 +1032,7 @@ function edView(){
   $e('edCancel').onclick=()=>{ ED=null; route(); };
   $e('edSave').onclick=async()=>{
     const old=JOB.cabs.find(x=>x.id===ED.id), cabs=JOB.cabs.map(x=>x.id===ED.id?c:x);
-    const history=[{at:new Date().toISOString(), cab:old}, ...(JOB.history||[])].slice(0,20);
+    const history=[{at:new Date().toISOString(), id:ED.id, cab:old}, ...(JOB.history||[])].slice(0,20);
     JOB.cabs=cabs; JOB.history=history; const id=ED.id; ED=null; route();
     try{ await db.doc('jobs/'+JOB.id).update({cabs, history}); }catch(e){ alertMsg("Couldn't save — check the Wi-Fi and try again."); }
     flashCab(id,'Saved');
@@ -1020,12 +1040,81 @@ function edView(){
 }
 function alertMsg(t){ const m=document.createElement('div'); m.className='toast'; m.textContent=t; document.body.appendChild(m); setTimeout(()=>m.remove(),3500); }
 function flashCab(id,t){ alertMsg(id+' · '+t); }
-async function undoCab(id){
-  const i=(JOB.history||[]).findIndex(h=>h.cab&&h.cab.id===id); if(i<0) return;
-  const h=JOB.history[i], cabs=JOB.cabs.map(x=>x.id===id?h.cab:x), history=JOB.history.filter((_,j)=>j!==i);
+const hid=h=>h.id||(h.cab&&h.cab.id);
+async function saveCabs(cabs, entry, msg){
+  const history=[{at:new Date().toISOString(), ...entry}, ...(JOB.history||[])].slice(0,20);
   JOB.cabs=cabs; JOB.history=history; route();
-  try{ await db.doc('jobs/'+JOB.id).update({cabs, history}); flashCab(id,'Change undone'); }catch(e){ alertMsg("Couldn't undo — check the Wi-Fi."); }
+  try{ await db.doc('jobs/'+JOB.id).update({cabs, history}); if(msg) alertMsg(msg); }catch(e){ alertMsg("Couldn't save — check the Wi-Fi and try again."); }
 }
+async function undoCab(id){
+  const i=(JOB.history||[]).findIndex(h=>hid(h)===id); if(i<0) return;
+  const h=JOB.history[i]; let cabs=JOB.cabs.slice(); const at=cabs.findIndex(x=>x.id===id);
+  if(!h.cab) cabs=cabs.filter(x=>x.id!==id);
+  else if(at>=0) cabs[at]=h.cab;
+  else cabs.splice(Math.min(h.idx??cabs.length,cabs.length),0,h.cab);
+  const history=JOB.history.filter((_,j)=>j!==i);
+  JOB.cabs=cabs; JOB.history=history; route();
+  try{ await db.doc('jobs/'+JOB.id).update({cabs, history}); alertMsg(id+' · change undone'); }catch(e){ alertMsg("Couldn't undo — check the Wi-Fi."); }
+}
+function deleteCab(id,btn){
+  if(!btn.dataset.arm){ btn.dataset.arm=1; btn.textContent='Tap again to delete'; btn.classList.add('arm'); setTimeout(()=>{ if(btn.isConnected){ delete btn.dataset.arm; btn.textContent='Delete'; btn.classList.remove('arm'); } },3000); return; }
+  const idx=JOB.cabs.findIndex(x=>x.id===id); if(idx<0) return;
+  saveCabs(JOB.cabs.filter(x=>x.id!==id), {id, cab:JOB.cabs[idx], idx}, id+' deleted');
+}
+/* ---- Add a cabinet (base or upper) from DSF Standard defaults ---- */
+const STILES=[['std','1-1/2"',1.5],['scribe','Scribe',null],['corner','Corner 3"',3],['filler','Filler 2"',2]];
+let AD=null;
+function nextId(){ const n=JOB.cabs.map(c=>+(String(c.id).match(/^#(\d+)$/)||[])[1]).filter(x=>x); return '#'+((n.length?Math.max(...n):0)+1); }
+function upperDefaults(){ const u=JOB.cabs.filter(c=>c.kind==='upper'&&c.frame&&c.frame.cols); const cnt={};
+  u.forEach(c=>{ cnt[c.stated[1]]=(cnt[c.stated[1]]||0)+1; }); const H=+(Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]||[30])[0];
+  const like=u.find(c=>c.stated[1]===H); return {H, crown:like?!!like.crownToCeiling:true}; }
+function buildCab(){
+  const a=AD, W=a.w, scribeW=(JOB.price&&JOB.price.style)==='overlay'?2:1.75, sw=k=>k==='scribe'?scribeW:STILES.find(s=>s[0]===k)[2];
+  const ls=sw(a.ls), rs=sw(a.rs), n=W>36?Math.ceil(W/36):1, muls=Array(n-1).fill(I), open=W-ls-rs-sum(muls);
+  const each=Math.floor(open/n*8)/8, cols=Array.from({length:n},(_,i)=>({w:i<n-1?each:r16(open-each*(n-1))}));
+  const up=a.kind==='upper', ud=upperDefaults(), H=up?ud.H:30.5;
+  const c={id:a.id, kind:a.kind, name:a.name||(up?'Upper':'Base'), room:a.room||'Kitchen', D:up?12:24, stated:[W,H], shelves:0,
+    frame:{ls, rs, tr:up?2.5:I, br:I, cols}};
+  if(muls.length) c.frame.muls=muls;
+  if(up) c.crownToCeiling=ud.crown;
+  const sc=[a.ls==='scribe'?'ls':null,a.rs==='scribe'?'rs':null].filter(Boolean); if(sc.length) c.frame.scribe=sc.length===2?'both':sc[0];
+  if(a.ls==='corner') c.frame.lsNote='3" corner stile'; if(a.rs==='corner') c.frame.rsNote='3" corner stile';
+  if(a.ls==='filler') c.frame.lsNote='2" filler'; if(a.rs==='filler') c.frame.rsNote='2" filler';
+  const p=(PRESETS[a.kind]||[])[a.p]||PRESETS[a.kind][0];
+  c.frame.cols.forEach(k=>{ k.types=p[1].slice(); k.ops=splitOps(c,k,p[2]); });
+  const doors=c.frame.cols.some(k=>k.types.some(t=>/door|pair|glass/.test(t)));
+  c.shelves= up ? (H<=30?2:3) : (doors?1:0);
+  return c;
+}
+function addView(){
+  const a=AD, rooms=[...new Set(JOB.cabs.map(c=>c.room).filter(Boolean))], presets=PRESETS[a.kind];
+  let c=null, err=''; if(a.w>0){ try{ c=buildCab(); if(c.frame.cols.some(k=>k.w<3)) err='Too narrow for those stiles.'; else if(c.frame.cols.some(k=>k.ops.some(o=>o<3))) err='That layout doesn\'t fit.'; }catch(e){ err='Check the width.'; } }
+  const n=c?c.frame.cols.length:1, odd=c&&c.frame.cols.some(k=>k.types.some(t=>t==='pair'||t==='glasspair')&&Math.abs(((k.w-0.25)/2*16)%1)>1e-6);
+  document.getElementById('tabs').hidden=true;
+  main.innerHTML=`<div class="cab ed"><div class="room">ADD CABINET · ${esc(JOB.name)}</div><h3>${esc(a.id)}</h3>
+    <div class="edlab">Type</div><div class="edchips">${[['base','Base'],['upper','Upper']].map(([k,t])=>`<button class="edchip${a.kind===k?' on':''}" data-kind="${k}">${t}</button>`).join('')}</div>
+    <label class="edf">Width (inches)<input id="adW" inputmode="decimal" placeholder="e.g. 18 or 16-1/2" value="${a.w?esc(frac(a.w)):''}"></label>
+    <div class="edlab">Layout${n>1?' (each of the '+n+' sections — change one later with Edit)':''}</div><div class="edchips">${presets.map((p,i)=>`<button class="edchip${a.p===i?' on':''}" data-p="${i}">${esc(p[0])}</button>`).join('')}</div>
+    <div class="edlab">Left stile</div><div class="edchips">${STILES.map(s=>`<button class="edchip${a.ls===s[0]?' on':''}" data-ls="${s[0]}">${s[1]}</button>`).join('')}</div>
+    <div class="edlab">Right stile</div><div class="edchips">${STILES.map(s=>`<button class="edchip${a.rs===s[0]?' on':''}" data-rs="${s[0]}">${s[1]}</button>`).join('')}</div>
+    <div class="edlab">Room</div><div class="edchips">${rooms.map(r=>`<button class="edchip${a.room===r?' on':''}" data-room="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+    <label class="edf">Name<input id="adName" placeholder="${a.kind==='upper'?'e.g. Upper left of window':'e.g. Spice pull-out'}" value="${esc(a.name||'')}"></label>
+    ${c&&!err?`<div class="lay">${frontSvg(c)}<div class="tip">${frac(c.stated[0])} × ${frac(c.stated[1])} × ${frac(c.D)} deep${n>1?' · '+n+' sections, mullion between':''} · ${c.shelves} shelf${c.shelves===1?'':'s'}${c.kind==='upper'?' · height matches the job\'s uppers':''}<br>${c.frame.cols.map(k=>frac(k.w)+' wide: '+k.ops.map((o,j)=>frac(o)+' '+TN[k.types[j]]).join(' · ')).join('<br>')}</div></div>`:''}
+    <div class="acctmsg" style="margin-bottom:8px">${esc(err|| (odd?'Heads up: the pair of doors won\'t land on 1/16" — nudge the width 1/16".':'') || (a.w?'':'Type a width to see it.'))}</div>
+    <div class="edrow" style="margin-bottom:110px"><button class="edbtn" id="adSave" ${c&&!err?'':'disabled'}>Add ${esc(a.id)}</button><button class="edbtn ghost" id="adCancel">Cancel</button></div></div>`;
+  const q=i=>document.getElementById(i);
+  main.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{ a.kind=b.dataset.kind; a.p=0; addView(); });
+  main.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{ a.p=+b.dataset.p; addView(); });
+  main.querySelectorAll('[data-ls]').forEach(b=>b.onclick=()=>{ a.ls=b.dataset.ls; addView(); });
+  main.querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{ a.rs=b.dataset.rs; addView(); });
+  main.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>{ a.room=b.dataset.room; addView(); });
+  q('adW').onchange=e=>{ const v=parseIn(e.target.value); a.w=v>0?r16(v):0; addView(); };
+  q('adName').oninput=e=>{ a.name=e.target.value; };
+  q('adCancel').onclick=()=>{ AD=null; route(); };
+  q('adSave').onclick=()=>{ const nc=buildCab(); AD=null; saveCabs([...JOB.cabs, nc], {id:nc.id, cab:null}, nc.id+' added — it\'s at the bottom of the list'); };
+}
+function openAdd(){ const rooms=[...new Set(JOB.cabs.map(c=>c.room).filter(Boolean))];
+  AD={id:nextId(), kind:'base', w:0, p:0, ls:'std', rs:'std', room:rooms[0]||'Kitchen', name:''}; addView(); window.scrollTo(0,0); }
 
 /* ===== Saw mode: one cut at a time, big numbers, read aloud ===== */
 const FW={2:'a half',4:'a quarter'}; 
@@ -1183,7 +1272,7 @@ function listenJobs(){
     dbState='ok';
     const want=(JOB&&JOB.id)||lsGet('dsf-job',null), j=JOBS.find(x=>x.id===want)||JOBS[0];
     if(!JOB || JOB.id!==j.id) openJob(j); else JOB=j;
-    if(!ED) route(true);
+    if(!ED&&!AD&&!SAW) route(true);
   }, ()=>{ clearTimeout(timer); if(!JOB){ dbState='slow'; route(true); } });
 }
 (()=>{
@@ -1199,6 +1288,7 @@ function listenJobs(){
   });
 })();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+addEventListener('hashchange',()=>{ ED=null; AD=null; });
 
 }
 </script>
