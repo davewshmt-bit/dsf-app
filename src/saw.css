@@ -1,0 +1,19 @@
+.sawbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;margin:4px 0 14px;border:0;border-radius:16px;background:var(--honey);color:#fff;font:800 19px Manrope,system-ui,sans-serif;box-shadow:var(--shadow)}
+#saw{position:fixed;inset:0;z-index:200;background:#1c140e;color:#f4e9d8;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+.sawtop{display:flex;align-items:center;justify-content:space-between;gap:10px;font:700 15px Manrope,system-ui,sans-serif;color:#d9b98f}
+.sawx{width:48px;height:48px;border-radius:14px;border:1px solid #4a3828;background:transparent;color:#f4e9d8;font-size:22px;flex:none}
+.sawprog{height:8px;border-radius:99px;background:#3a2b1f;overflow:hidden;margin-top:10px}.sawprog i{display:block;height:100%;background:#e3a453}
+.sawcount{font:600 13px Manrope,system-ui,sans-serif;color:#a8927a;margin:6px 0 4px}
+.sawmain{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:0;background:transparent;color:inherit;width:100%;-webkit-tap-highlight-color:transparent;padding:0}
+.sawmain:active{background:#2a1f16;border-radius:24px}
+.sawunit{font:800 18px Manrope,system-ui,sans-serif;letter-spacing:3px;color:#e3a453}
+.sawbig{font-size:min(30vw,170px);line-height:1;color:#fff}
+.sawby{font-size:.5em;color:#e9d6bb}
+.sawqty{font-size:min(14vw,72px);color:#e3a453;margin-top:6px}
+.sawsub{font:600 17px Manrope,system-ui,sans-serif;color:#d8c5ab;margin-top:12px;max-width:34em}
+.sawgo{margin-top:22px;padding:12px 22px;border-radius:999px;background:#e3a453;color:#1c140e;font:800 17px Manrope,system-ui,sans-serif}
+.sawgo.was{background:#5b7a43;color:#fff}
+.sawbar{display:flex;gap:10px}.sawbar button{flex:1;min-height:56px;border-radius:14px;border:1px solid #4a3828;background:#2a1f16;color:#f4e9d8;font:700 16px Manrope,system-ui,sans-serif}
+.sawbar button:disabled{opacity:.35}
+.sawopts{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;margin-top:10px;font:600 14px Manrope,system-ui,sans-serif;color:#a8927a}
+.sawopts input{width:20px;height:20px;vertical-align:-4px;margin-right:6px;accent-color:#e3a453}
