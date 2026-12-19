@@ -90,7 +90,7 @@ function msBindPad(el, onChange){
     const v=b.dataset.k; if(v==='BS') f.value=f.value.slice(0,-1); else if(v==='CLR') f.value=''; else if(v==='NA') f.value='n/a'; else { if(f.value==='n/a') f.value=''; f.value=(f.value+v).replace(/^ /,'').replace(/ {2,}/g,' '); }
     f.focus(); f.dispatchEvent(new Event('input')); onChange&&onChange(f); }; });
 }
-function msShow(f){ const o=f.parentElement.querySelector('.mval'); if(!o) return; const v=f.value.trim(); if(!v){ o.textContent=''; return; } if(v==='n/a'){ o.textContent='Not applicable'; return; } const n=msParse(v); o.textContent=isNaN(n)?'Not a number yet':'= '+frac(n)+(n>=24?'  ('+ftin(n)+')':''); }
+function msShow(f){ const o=f.parentElement.querySelector('.mval'); if(!o) return; const v=f.value.trim(); if(!v){ o.textContent=''; return; } if(v==='n/a'){ o.textContent='Not applicable'; return; } const n=msParse(v); o.textContent=isNaN(n)?'Not a number yet':'= '+frac(n)+' · '+dec(n)+(n>=24?'  ('+ftin(n)+')':''); }
 const msRead=f=>{ const v=f.value.trim(); if(v==='n/a') return 'skip'; if(!v) return null; const n=msParse(v); return isNaN(n)?undefined:r16(n); };
 const msInit=v=>v==='skip'?'n/a':typeof v==='number'?frac(v).replace('"',''):'';
 

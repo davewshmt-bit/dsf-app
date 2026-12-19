@@ -12,7 +12,7 @@ function sawSteps(){
   const all=JOB.cabs.flatMap(frameParts), key=p=>(p.sp||'')+'|'+p.w;
   const groups=[...new Set(all.map(key))].sort((x,y)=>{ const [sa,wa]=x.split('|'),[sb,wb]=y.split('|'); return sa.localeCompare(sb)||(+wb)-(+wa); });
   groups.forEach(g=>{ const ps=all.filter(p=>key(p)===g), w=+g.split('|')[1], sp=g.split('|')[0], tot=ps.reduce((s,p)=>s+p.L,0), ft=Math.ceil(tot*1.15/12);
-    const sec='Face frames · '+(sp?sp+' · ':'')+frac(w);
+    const sec='Face frames · '+(sp?sp+' · ':'')+frac(w)+decP(w);
     out.push({id:'ffrip:'+(sp?sp+':':'')+w, sec, big:frac(w), unit:'RIP', qty:null, sub:`Frame stock · about ${ft} ft (with 15% extra)`, say:`Rip ${inch(w)}. About ${ft} feet.`});
     [...new Set(ps.map(p=>r16(p.L)))].sort((a,b)=>b-a).forEach(L=>{ const gg=ps.filter(p=>r16(p.L)===L), counts={};
       gg.forEach(p=>{ const k=p.cab+' '+p.label; counts[k]=(counts[k]||0)+1; });
@@ -51,7 +51,7 @@ function sawDraw(speak){
     <div class="sawprog"><i style="width:${Math.round((n-left)/n*100)}%"></i></div><div class="sawcount">${n-left} of ${n} cut · ${left} left</div>
     <button class="sawmain" id="sawGo">
       ${s.unit?`<div class="sawunit">${s.unit}</div>`:''}
-      <div class="sawbig num">${esc(s.big)}${s.big2?`<span class="sawby"> × ${esc(s.big2)}</span>`:''}</div>
+      <div class="sawbig num">${esc(s.big)}${s.big2?`<span class="sawby"> × ${esc(s.big2)}</span>`:''}</div>${s.big!=='✓'&&decOf(s.big)?`<div class="sawdec">${decOf(s.big)}${s.big2?' × '+decOf(s.big2):''}</div>`:''}
       ${s.qty?`<div class="sawqty num">× ${s.qty}</div>`:''}
       <div class="sawsub">${esc(s.sub)}</div>
       <div class="sawgo${done?' was':''}">${done?'✓ Already cut — tap for next':'Tap when cut'}</div>

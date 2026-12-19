@@ -61,3 +61,7 @@ rep("const ow=op.w, oh=op.h, fw=r16(ow-0.1875), fh=r16(oh-0.1875), pw=r16((ow-0.
 
 rep("plan:[plan,'Floor plan',null]","plan:[planView,'Floor plan',null]")
 rep("const order={chase:0,window:1,base:2,","const order={chase:0,window:1,door:1,base:2,")
+
+# decimal second number on cut-list cards and face-frame headers
+rep("""    <div class="len num">${esc(big)}</div>""","""    <div class="len num">${esc(big)}${decOf(big)?`<div class="dec">${decOf(big)}</div>`:''}</div>""")
+rep("""return (sp?sp+' · ':'')+frac(+w); };""","""return (sp?sp+' · ':'')+frac(+w)+decP(w); };""")

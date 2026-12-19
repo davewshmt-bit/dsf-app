@@ -197,3 +197,12 @@ function bindChips(){
   const t=document.getElementById('doneTog'); if(t) t.onclick=()=>{ SHOWDONE=!SHOWDONE; home(); setTimeout(()=>window.scrollTo(0,document.body.scrollHeight),30); };
   main.querySelectorAll('.donerow').forEach(b=>b.onclick=()=>{ const j=JOBS.find(x=>x.id===b.dataset.job); if(j){ openJob(j); SHOWDONE=false; home(); window.scrollTo(0,0); } });
 }
+
+/* ===== Decimal inches as a second number (fractions stay primary) ===== */
+function dec(x,p){ x=+x; if(p==null) p=x<2?3:2; return x.toFixed(p); }
+function decOf(s){ // '24-1/2" × 22-3/4"' -> '24.50 × 22.75'
+  const out=[]; String(s).replace(/(\d+)(?:-(\d+)\/(\d+))?"|(\d+)\/(\d+)"/g,(m,w,n,d,n2,d2)=>{ const v=n2?+n2/+d2:(+w+(n?+n/+d:0)); out.push(Number.isInteger(v)?null:dec(v)); out.v=(out.v||[]).concat(v); return m; });
+  if(!out.length||out.every(x=>x===null)) return '';
+  return out.map((x,i)=>x===null?String(out.v[i]):x).join(' × ');
+}
+const decP=w=>Number.isInteger(+w)?'':' ('+dec(w)+')';

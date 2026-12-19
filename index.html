@@ -119,6 +119,8 @@ body{font-family:Manrope,system-ui,sans-serif;font-weight:500;-webkit-font-smoot
 .mdock{bottom:calc(-1*max(16px,env(safe-area-inset-bottom)));padding-bottom:max(16px,env(safe-area-inset-bottom))}
 .mroom .mssvg{width:84px}.mrbtns{flex-wrap:wrap}.mrbtns button{padding:6px 10px;font-size:13px;min-height:40px}
 .mroom .mssvg{width:96px}
+.len .dec{font:600 13px Manrope,system-ui,sans-serif;color:var(--mut);letter-spacing:0;margin-top:2px}
+.sawdec{font:700 min(7vw,34px) Manrope,system-ui,sans-serif;color:#a8927a;margin-top:6px;letter-spacing:1px}
 .sawbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;margin:4px 0 14px;border:0;border-radius:16px;background:var(--honey);color:#fff;font:800 19px Manrope,system-ui,sans-serif;box-shadow:var(--shadow)}
 #saw{position:fixed;inset:0;z-index:200;background:#1c140e;color:#f4e9d8;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
 .sawtop{display:flex;align-items:center;justify-content:space-between;gap:10px;font:700 15px Manrope,system-ui,sans-serif;color:#d9b98f}
@@ -648,7 +650,7 @@ const wcol=w=>WCOL[w]||'#555';
 
 function card(id,big,qty,lbl,sub,notes){
   return `<button class="card${store[id]?' done':''}" data-id="${esc(id)}">
-    <div class="len num">${esc(big)}</div>
+    <div class="len num">${esc(big)}${decOf(big)?`<div class="dec">${decOf(big)}</div>`:''}</div>
     <div><div class="qty">× ${qty}</div><div class="lbl">${esc(lbl)}</div>${sub?`<div class="sub">${esc(sub)}</div>`:''}
     ${(notes||[]).filter(Boolean).map(n=>`<div class="note">${esc(n)}</div>`).join('')}</div>
     <div class="chk">✓</div></button>`;
@@ -808,7 +810,7 @@ function priceView(){
 function frames(){
   const all=JOB.cabs.flatMap(frameParts), key=p=>(p.sp||'')+'|'+p.w;
   const groups=[...new Set(all.map(key))].sort((x,y)=>{ const [sa,wa]=x.split('|'),[sb,wb]=y.split('|'); return sa.localeCompare(sb)||(+wb)-(+wa); });
-  const nm=k=>{ const [sp,w]=k.split('|'); return (sp?sp+' · ':'')+frac(+w); };
+  const nm=k=>{ const [sp,w]=k.split('|'); return (sp?sp+' · ':'')+frac(+w)+decP(w); };
   let h=`<div class="tip">Widest first, then longest to shortest. Write the label on each piece. Cut to exact final length.</div>
     <table class="sum"><tr><th>Width</th><th class="r">Pieces</th><th class="r">Total</th><th class="r">+15%</th><th class="r">Sticks</th></tr>`;
   groups.forEach(g=>{ const ps=all.filter(p=>key(p)===g), tot=ps.reduce((s,p)=>s+p.L,0);
@@ -1237,6 +1239,15 @@ function bindChips(){
   main.querySelectorAll('.donerow').forEach(b=>b.onclick=()=>{ const j=JOBS.find(x=>x.id===b.dataset.job); if(j){ openJob(j); SHOWDONE=false; home(); window.scrollTo(0,0); } });
 }
 
+/* ===== Decimal inches as a second number (fractions stay primary) ===== */
+function dec(x,p){ x=+x; if(p==null) p=x<2?3:2; return x.toFixed(p); }
+function decOf(s){ // '24-1/2" × 22-3/4"' -> '24.50 × 22.75'
+  const out=[]; String(s).replace(/(\d+)(?:-(\d+)\/(\d+))?"|(\d+)\/(\d+)"/g,(m,w,n,d,n2,d2)=>{ const v=n2?+n2/+d2:(+w+(n?+n/+d:0)); out.push(Number.isInteger(v)?null:dec(v)); out.v=(out.v||[]).concat(v); return m; });
+  if(!out.length||out.every(x=>x===null)) return '';
+  return out.map((x,i)=>x===null?String(out.v[i]):x).join(' × ');
+}
+const decP=w=>Number.isInteger(+w)?'':' ('+dec(w)+')';
+
 /* ===== Saw mode: one cut at a time, big numbers, read aloud ===== */
 const FW={2:'a half',4:'a quarter'}; 
 function sayIn(x){ const n=Math.round(x*16), whole=Math.floor(n/16); let num=n%16, den=16; while(num&&num%2===0&&den>1){ num/=2; den/=2; }
@@ -1251,7 +1262,7 @@ function sawSteps(){
   const all=JOB.cabs.flatMap(frameParts), key=p=>(p.sp||'')+'|'+p.w;
   const groups=[...new Set(all.map(key))].sort((x,y)=>{ const [sa,wa]=x.split('|'),[sb,wb]=y.split('|'); return sa.localeCompare(sb)||(+wb)-(+wa); });
   groups.forEach(g=>{ const ps=all.filter(p=>key(p)===g), w=+g.split('|')[1], sp=g.split('|')[0], tot=ps.reduce((s,p)=>s+p.L,0), ft=Math.ceil(tot*1.15/12);
-    const sec='Face frames · '+(sp?sp+' · ':'')+frac(w);
+    const sec='Face frames · '+(sp?sp+' · ':'')+frac(w)+decP(w);
     out.push({id:'ffrip:'+(sp?sp+':':'')+w, sec, big:frac(w), unit:'RIP', qty:null, sub:`Frame stock · about ${ft} ft (with 15% extra)`, say:`Rip ${inch(w)}. About ${ft} feet.`});
     [...new Set(ps.map(p=>r16(p.L)))].sort((a,b)=>b-a).forEach(L=>{ const gg=ps.filter(p=>r16(p.L)===L), counts={};
       gg.forEach(p=>{ const k=p.cab+' '+p.label; counts[k]=(counts[k]||0)+1; });
@@ -1290,7 +1301,7 @@ function sawDraw(speak){
     <div class="sawprog"><i style="width:${Math.round((n-left)/n*100)}%"></i></div><div class="sawcount">${n-left} of ${n} cut · ${left} left</div>
     <button class="sawmain" id="sawGo">
       ${s.unit?`<div class="sawunit">${s.unit}</div>`:''}
-      <div class="sawbig num">${esc(s.big)}${s.big2?`<span class="sawby"> × ${esc(s.big2)}</span>`:''}</div>
+      <div class="sawbig num">${esc(s.big)}${s.big2?`<span class="sawby"> × ${esc(s.big2)}</span>`:''}</div>${s.big!=='✓'&&decOf(s.big)?`<div class="sawdec">${decOf(s.big)}${s.big2?' × '+decOf(s.big2):''}</div>`:''}
       ${s.qty?`<div class="sawqty num">× ${s.qty}</div>`:''}
       <div class="sawsub">${esc(s.sub)}</div>
       <div class="sawgo${done?' was':''}">${done?'✓ Already cut — tap for next':'Tap when cut'}</div>
@@ -1707,7 +1718,7 @@ function msBindPad(el, onChange){
     const v=b.dataset.k; if(v==='BS') f.value=f.value.slice(0,-1); else if(v==='CLR') f.value=''; else if(v==='NA') f.value='n/a'; else { if(f.value==='n/a') f.value=''; f.value=(f.value+v).replace(/^ /,'').replace(/ {2,}/g,' '); }
     f.focus(); f.dispatchEvent(new Event('input')); onChange&&onChange(f); }; });
 }
-function msShow(f){ const o=f.parentElement.querySelector('.mval'); if(!o) return; const v=f.value.trim(); if(!v){ o.textContent=''; return; } if(v==='n/a'){ o.textContent='Not applicable'; return; } const n=msParse(v); o.textContent=isNaN(n)?'Not a number yet':'= '+frac(n)+(n>=24?'  ('+ftin(n)+')':''); }
+function msShow(f){ const o=f.parentElement.querySelector('.mval'); if(!o) return; const v=f.value.trim(); if(!v){ o.textContent=''; return; } if(v==='n/a'){ o.textContent='Not applicable'; return; } const n=msParse(v); o.textContent=isNaN(n)?'Not a number yet':'= '+frac(n)+' · '+dec(n)+(n>=24?'  ('+ftin(n)+')':''); }
 const msRead=f=>{ const v=f.value.trim(); if(v==='n/a') return 'skip'; if(!v) return null; const n=msParse(v); return isNaN(n)?undefined:r16(n); };
 const msInit=v=>v==='skip'?'n/a':typeof v==='number'?frac(v).replace('"',''):'';
 
