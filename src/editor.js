@@ -176,16 +176,24 @@ function stageBar(){
 }
 function bindStages(){
   main.querySelectorAll('[data-stage]').forEach(b=>b.onclick=async()=>{ const s=STAGES[+b.dataset.stage]; if(JOB.status===s) return;
-    JOB.status=s; const live=JOBS.find(x=>x.id===JOB.id); if(live) live.status=s; home(); try{ await db.doc('jobs/'+JOB.id).update({status:s}); }catch(e){ alertMsg("Couldn't save the status — check the Wi-Fi."); } });
+    JOB.status=s; const live=JOBS.find(x=>x.id===JOB.id); if(live) live.status=s;
+    const nm=JOB.name, nxt=s===STAGES[DONE]&&JOBS.find(x=>!isDone(x)&&x.id!==JOB.id);
+    if(nxt){ openJob(nxt); alertMsg(nm+' is finished — it\'s under Finished jobs at the bottom of Home.'); }
+    home(); try{ await db.doc('jobs/'+(live?live.id:JOB.id)).update({status:s}); }catch(e){ alertMsg("Couldn't save the status — check the Wi-Fi."); } });
 }
 
-/* ===== Job chips: active up front, finished tucked away ===== */
+/* ===== Job chips: active jobs only; finished jobs live at the bottom of Home ===== */
 let SHOWDONE=false;
+const chipOf=j=>`<button class="jobchip${j.id===JOB.id?' on':''}" data-job="${esc(j.id)}">${esc(j.name)}<small class="chipst">${STAGES[stageOf(j)]}</small></button>`;
 function jobChips(){
-  const chip=j=>`<button class="jobchip${j.id===JOB.id?' on':''}" data-job="${esc(j.id)}">${esc(j.name)}<small class="chipst">${STAGES[stageOf(j)]}</small></button>`;
-  const act=JOBS.filter(j=>!isDone(j)||j.id===JOB.id), done=JOBS.filter(j=>isDone(j)&&j.id!==JOB.id);
-  let h=act.length>1?`<div class="jobs">${act.map(chip).join('')}</div>`:'';
-  if(done.length) h+=`<button class="donetog" id="doneTog">${SHOWDONE?'Hide':'Show'} finished jobs (${done.length})</button>`+(SHOWDONE?`<div class="jobs donejobs">${done.map(chip).join('')}</div>`:'');
-  return h;
+  const act=JOBS.filter(j=>!isDone(j)||j.id===JOB.id);
+  return act.length>1?`<div class="jobs">${act.map(chipOf).join('')}</div>`:'';
 }
-function bindChips(){ const t=document.getElementById('doneTog'); if(t) t.onclick=()=>{ SHOWDONE=!SHOWDONE; home(); }; }
+function doneBlock(){
+  const done=JOBS.filter(j=>isDone(j)&&j.id!==JOB.id); if(!done.length) return '';
+  return `<button class="donetog" id="doneTog">${SHOWDONE?'▾':'▸'} Finished jobs (${done.length})</button>`+(SHOWDONE?`<div class="donelist">${done.map(j=>`<button class="donerow" data-job="${esc(j.id)}">${esc(j.name)}</button>`).join('')}</div>`:'');
+}
+function bindChips(){
+  const t=document.getElementById('doneTog'); if(t) t.onclick=()=>{ SHOWDONE=!SHOWDONE; home(); setTimeout(()=>window.scrollTo(0,document.body.scrollHeight),30); };
+  main.querySelectorAll('.donerow').forEach(b=>b.onclick=()=>{ const j=JOBS.find(x=>x.id===b.dataset.job); if(j){ openJob(j); SHOWDONE=false; home(); window.scrollTo(0,0); } });
+}

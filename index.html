@@ -77,9 +77,12 @@ body{font-family:Manrope,system-ui,sans-serif;font-weight:500;-webkit-font-smoot
 .skhint{font:600 13px Manrope,system-ui,sans-serif;color:var(--mut);margin:8px 2px 6px;min-height:18px}
 .skwrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 #skC{touch-action:none;background:var(--card);border:1px solid var(--line);border-radius:12px}
-.donetog{display:block;margin:12px auto 0;padding:8px 14px;border:0;background:none;color:rgba(255,248,238,.75);font:600 13px Manrope,system-ui,sans-serif;text-decoration:underline}
-.donejobs .jobchip{opacity:.8}
+.donetog{display:block;margin:26px 0 0;padding:10px 4px;border:0;background:none;color:var(--muted,#8a7a6a);font:700 14px Manrope,system-ui,sans-serif}
+.donelist{display:flex;flex-direction:column;gap:6px;margin:4px 0 120px}
+.donerow{text-align:left;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);font:600 15px Manrope,system-ui,sans-serif;color:inherit}
 .stg.stdone{flex:0 0 40px;font-size:16px}
+.stages{gap:3px}.stg{font-size:10.5px;letter-spacing:-.2px;padding:6px 0}
+.acctmsg:has(+.donetog){margin-bottom:0}.donetog:last-child{margin-bottom:110px}
 .sawbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;margin:4px 0 14px;border:0;border-radius:16px;background:var(--honey);color:#fff;font:800 19px Manrope,system-ui,sans-serif;box-shadow:var(--shadow)}
 #saw{position:fixed;inset:0;z-index:200;background:#1c140e;color:#f4e9d8;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
 .sawtop{display:flex;align-items:center;justify-content:space-between;gap:10px;font:700 15px Manrope,system-ui,sans-serif;color:#d9b98f}
@@ -667,7 +670,7 @@ function home(){
       ${T('mm','<path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h2M8 17h2"/>','Mid Michigan','Order file')}
       ${T('price','<path d="M12 3v18M17 7H9.5a2.5 2.5 0 0 0 0 5h5a2.5 2.5 0 0 1 0 5H7"/>','Price','Quote + ballpark')}
     </div>`;
-  main.insertAdjacentHTML('beforeend', acctBar()); bindAcct(); bindStages(); bindChips();
+  main.insertAdjacentHTML('beforeend', acctBar()+doneBlock()); bindAcct(); bindStages(); bindChips();
   main.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>location.hash=b.dataset.go);
   main.querySelectorAll('[data-job]').forEach(b=>b.onclick=()=>{ const j=JOBS.find(x=>x.id===b.dataset.job); if(j){ openJob(j); home(); } });
 }
@@ -1176,19 +1179,27 @@ function stageBar(){
 }
 function bindStages(){
   main.querySelectorAll('[data-stage]').forEach(b=>b.onclick=async()=>{ const s=STAGES[+b.dataset.stage]; if(JOB.status===s) return;
-    JOB.status=s; const live=JOBS.find(x=>x.id===JOB.id); if(live) live.status=s; home(); try{ await db.doc('jobs/'+JOB.id).update({status:s}); }catch(e){ alertMsg("Couldn't save the status — check the Wi-Fi."); } });
+    JOB.status=s; const live=JOBS.find(x=>x.id===JOB.id); if(live) live.status=s;
+    const nm=JOB.name, nxt=s===STAGES[DONE]&&JOBS.find(x=>!isDone(x)&&x.id!==JOB.id);
+    if(nxt){ openJob(nxt); alertMsg(nm+' is finished — it\'s under Finished jobs at the bottom of Home.'); }
+    home(); try{ await db.doc('jobs/'+(live?live.id:JOB.id)).update({status:s}); }catch(e){ alertMsg("Couldn't save the status — check the Wi-Fi."); } });
 }
 
-/* ===== Job chips: active up front, finished tucked away ===== */
+/* ===== Job chips: active jobs only; finished jobs live at the bottom of Home ===== */
 let SHOWDONE=false;
+const chipOf=j=>`<button class="jobchip${j.id===JOB.id?' on':''}" data-job="${esc(j.id)}">${esc(j.name)}<small class="chipst">${STAGES[stageOf(j)]}</small></button>`;
 function jobChips(){
-  const chip=j=>`<button class="jobchip${j.id===JOB.id?' on':''}" data-job="${esc(j.id)}">${esc(j.name)}<small class="chipst">${STAGES[stageOf(j)]}</small></button>`;
-  const act=JOBS.filter(j=>!isDone(j)||j.id===JOB.id), done=JOBS.filter(j=>isDone(j)&&j.id!==JOB.id);
-  let h=act.length>1?`<div class="jobs">${act.map(chip).join('')}</div>`:'';
-  if(done.length) h+=`<button class="donetog" id="doneTog">${SHOWDONE?'Hide':'Show'} finished jobs (${done.length})</button>`+(SHOWDONE?`<div class="jobs donejobs">${done.map(chip).join('')}</div>`:'');
-  return h;
+  const act=JOBS.filter(j=>!isDone(j)||j.id===JOB.id);
+  return act.length>1?`<div class="jobs">${act.map(chipOf).join('')}</div>`:'';
 }
-function bindChips(){ const t=document.getElementById('doneTog'); if(t) t.onclick=()=>{ SHOWDONE=!SHOWDONE; home(); }; }
+function doneBlock(){
+  const done=JOBS.filter(j=>isDone(j)&&j.id!==JOB.id); if(!done.length) return '';
+  return `<button class="donetog" id="doneTog">${SHOWDONE?'▾':'▸'} Finished jobs (${done.length})</button>`+(SHOWDONE?`<div class="donelist">${done.map(j=>`<button class="donerow" data-job="${esc(j.id)}">${esc(j.name)}</button>`).join('')}</div>`:'');
+}
+function bindChips(){
+  const t=document.getElementById('doneTog'); if(t) t.onclick=()=>{ SHOWDONE=!SHOWDONE; home(); setTimeout(()=>window.scrollTo(0,document.body.scrollHeight),30); };
+  main.querySelectorAll('.donerow').forEach(b=>b.onclick=()=>{ const j=JOBS.find(x=>x.id===b.dataset.job); if(j){ openJob(j); SHOWDONE=false; home(); window.scrollTo(0,0); } });
+}
 
 /* ===== Saw mode: one cut at a time, big numbers, read aloud ===== */
 const FW={2:'a half',4:'a quarter'}; 

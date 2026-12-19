@@ -38,6 +38,9 @@
 .skhint{font:600 13px Manrope,system-ui,sans-serif;color:var(--mut);margin:8px 2px 6px;min-height:18px}
 .skwrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 #skC{touch-action:none;background:var(--card);border:1px solid var(--line);border-radius:12px}
-.donetog{display:block;margin:12px auto 0;padding:8px 14px;border:0;background:none;color:rgba(255,248,238,.75);font:600 13px Manrope,system-ui,sans-serif;text-decoration:underline}
-.donejobs .jobchip{opacity:.8}
+.donetog{display:block;margin:26px 0 0;padding:10px 4px;border:0;background:none;color:var(--muted,#8a7a6a);font:700 14px Manrope,system-ui,sans-serif}
+.donelist{display:flex;flex-direction:column;gap:6px;margin:4px 0 120px}
+.donerow{text-align:left;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);font:600 15px Manrope,system-ui,sans-serif;color:inherit}
 .stg.stdone{flex:0 0 40px;font-size:16px}
+.stages{gap:3px}.stg{font-size:10.5px;letter-spacing:-.2px;padding:6px 0}
+.acctmsg:has(+.donetog){margin-bottom:0}.donetog:last-child{margin-bottom:110px}
