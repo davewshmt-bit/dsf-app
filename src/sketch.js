@@ -32,10 +32,10 @@ function solveWalls(walls, lens){ // keep each wall's direction, apply typed len
 }
 /* ---- the sketch screen ---- */
 let SK=null;
-function openSketch(room){
-  const cur=(JOB.layouts||{})[room], walls=cur&&cur.shape==='draw' ? cur.walls.map(w=>({a:vmul(w.a,1/12),b:vmul(w.b,1/12),name:w.name})) : [];
+function openSketch(room,opts={}){
+  const cur=opts.L||(opts.onDone?null:(JOB.layouts||{})[room]), walls=cur&&cur.shape==='draw' ? cur.walls.map(w=>({a:vmul(w.a,1/12),b:vmul(w.b,1/12),name:w.name})) : [];
   let ops=[]; if(cur&&cur.shape==='draw') ops=(cur.openings||[]).map(o=>({...o}));
-  SK={room, walls, ops, mode:'wall', drag:null, cols:lsGet('dsf-sk-cols',20)};
+  SK={room, walls, ops, mode:'wall', drag:null, cols:lsGet('dsf-sk-cols',20), onDone:opts.onDone};
   const el=document.createElement('div'); el.id='sk'; document.body.appendChild(el); document.body.style.overflow='hidden'; skDraw();
 }
 function skClose(){ const el=document.getElementById('sk'); if(el) el.remove(); document.body.style.overflow=''; SK=null; }
@@ -45,7 +45,7 @@ function skDraw(){
     <div class="skbar">${[['wall','Wall'],['window','Window'],['door','Door']].map(([k,t])=>`<button class="${SK.mode===k?'on':''}" data-skm="${k}">${t}</button>`).join('')}<button data-skz="1">${SK.cols===20?'Bigger room':'Smaller room'}</button></div>
     <div class="skhint" id="skHint">${SK.mode==='wall'?'Drag each wall. Ends snap together. Rough is fine — you type the real lengths next.':'Drag along a wall where the '+SK.mode+' is. It snaps onto the wall.'}</div>
     <div class="skwrap" id="skWrap"><canvas id="skC"></canvas></div>
-    <div class="skbar"><button id="skU">Undo</button><button id="skClr">Clear</button><button id="skN" class="go">Next: real lengths ›</button></div>`;
+    <div class="skbar"><button id="skU">Undo</button><button id="skClr">Clear</button><button id="skN" class="go">${SK.onDone?'Done drawing ›':'Next: real lengths ›'}</button></div>`;
   const q=i=>el.querySelector(i);
   q('#skX').onclick=skClose;
   el.querySelectorAll('[data-skm]').forEach(b=>b.onclick=()=>{ SK.mode=b.dataset.skm; skDraw(); });
@@ -93,5 +93,6 @@ function skToDims(){
   const room=SK.room, walls=SK.walls.map((w,i)=>({a:vmul(w.a,12).map(r16), b:vmul(w.b,12).map(r16), name:w.name||('Wall '+(i+1))}));
   walls.forEach(w=>w.len=r16(vlen(vsub(w.b,w.a))));
   const L={shape:'draw', walls, openings:SK.ops.map(o=>({t:o.t,wall:o.wall,s:o.s,w:o.w}))};
+  if(SK.onDone){ const cb=SK.onDone; skClose(); cb(L); return; }
   skClose(); WL={room, L, add:{t:'window',wall:0,s:'',w:''}, typed:walls.map(w=>w.len), gap:0}; wallsView(); window.scrollTo(0,0);
 }

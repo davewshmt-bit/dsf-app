@@ -55,6 +55,6 @@ rep('''    let dl=null; try{ dl=window.claude? await window.claude.use('download
 exec(open('hooks.py').read())
 # connect block -> firebase
 i=s.index('/* ---- connect to the database ---- */'); j=s.index('})();',i)+len('})();')
-s=s[:i]+open('editor.js').read()+'\n'+open('saw.js').read()+'\n'+open('newjob.js').read()+'\n'+open('layout.js').read()+'\n'+open('sketch.js').read()+'\n'+open('connect.js').read()+s[j:]
+s=s[:i]+open('editor.js').read()+'\n'+open('saw.js').read()+'\n'+open('newjob.js').read()+'\n'+open('layout.js').read()+'\n'+open('sketch.js').read()+'\n'+open('measure.js').read()+'\n'+open('connect.js').read()+s[j:]
 open('index.html','w').write(s)
 print('ok',len(s))

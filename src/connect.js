@@ -19,10 +19,11 @@ function adapt(fs){
 }
 function acctBar(){
   if(!AUTH||!AUTH.currentUser) return '';
-  return `<button class="sawbtn" id="newJob" style="margin-top:18px">+ New job</button><div class="acct"><button id="impBtn">Import jobs file</button><button id="expBtn">Back up jobs</button><button id="outBtn">Sign out</button></div><div class="acctmsg" id="acctmsg"></div>
+  return `<button class="sawbtn" id="newJob" style="margin-top:18px">+ New job</button><button class="sawbtn ghostbtn" id="msBtn">Field measure (beta)</button><div class="acct"><button id="impBtn">Import jobs file</button><button id="expBtn">Back up jobs</button><button id="outBtn">Sign out</button></div><div class="acctmsg" id="acctmsg"></div>
     <input type="file" id="impFile" accept=".json,application/json" hidden>`;
 }
 function bindAcct(){
+  { const mb=document.getElementById('msBtn'); if(mb) mb.onclick=openMeasure; }
   const $i=id=>document.getElementById(id), say=t=>{ const m=$i('acctmsg'); if(m) m.textContent=t; };
   if($i('signinBtn')) $i('signinBtn').onclick=async()=>{
     const p=new firebase.auth.GoogleAuthProvider(); say('');
@@ -59,8 +60,9 @@ function listenJobs(){
     if(!JOBS.length){ JOB=null; dbState='empty'; route(true); return; }
     dbState='ok';
     const want=(JOB&&JOB.id)||lsGet('dsf-job',null), j=JOBS.find(x=>x.id===want)||JOBS.find(x=>!isDone(x))||JOBS[0];
+    if(MS && JOB && j.id===JOB.id && JOB.measure) j.measure=JOB.measure;
     if(!JOB || JOB.id!==j.id) openJob(j); else JOB=j;
-    if(!ED&&!AD&&!SAW&&!NJ&&!WL&&!SK) route(true);
+    if(!ED&&!AD&&!SAW&&!NJ&&!WL&&!SK&&!MS) route(true);
   }, ()=>{ clearTimeout(timer); if(!JOB){ dbState='slow'; route(true); } });
 }
 (()=>{
