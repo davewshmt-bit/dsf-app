@@ -58,7 +58,7 @@ function listenJobs(){
     JOBS=sn.docs.map(d=>unpackJob(d.id,d.data())).filter(j=>Array.isArray(j.cabs)).sort((a,b)=>(a.order??99)-(b.order??99)||String(a.name).localeCompare(String(b.name)));
     if(!JOBS.length){ JOB=null; dbState='empty'; route(true); return; }
     dbState='ok';
-    const want=(JOB&&JOB.id)||lsGet('dsf-job',null), j=JOBS.find(x=>x.id===want)||JOBS[0];
+    const want=(JOB&&JOB.id)||lsGet('dsf-job',null), j=JOBS.find(x=>x.id===want)||JOBS.find(x=>!isDone(x))||JOBS[0];
     if(!JOB || JOB.id!==j.id) openJob(j); else JOB=j;
     if(!ED&&!AD&&!SAW&&!NJ&&!WL&&!SK) route(true);
   }, ()=>{ clearTimeout(timer); if(!JOB){ dbState='slow'; route(true); } });

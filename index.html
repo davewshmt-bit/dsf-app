@@ -77,6 +77,9 @@ body{font-family:Manrope,system-ui,sans-serif;font-weight:500;-webkit-font-smoot
 .skhint{font:600 13px Manrope,system-ui,sans-serif;color:var(--mut);margin:8px 2px 6px;min-height:18px}
 .skwrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 #skC{touch-action:none;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.donetog{display:block;margin:12px auto 0;padding:8px 14px;border:0;background:none;color:rgba(255,248,238,.75);font:600 13px Manrope,system-ui,sans-serif;text-decoration:underline}
+.donejobs .jobchip{opacity:.8}
+.stg.stdone{flex:0 0 40px;font-size:16px}
 .sawbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;margin:4px 0 14px;border:0;border-radius:16px;background:var(--honey);color:#fff;font:800 19px Manrope,system-ui,sans-serif;box-shadow:var(--shadow)}
 #saw{position:fixed;inset:0;z-index:200;background:#1c140e;color:#f4e9d8;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
 .sawtop{display:flex;align-items:center;justify-content:space-between;gap:10px;font:700 15px Manrope,system-ui,sans-serif;color:#d9b98f}
@@ -655,7 +658,7 @@ function home(){
     <div class="jobcard glass"><div class="room">ON THE BENCH</div><h3>${esc(JOB.name)}</h3>
       <div class="sub">${JOB.cabs.length} cabinets · ${esc(rooms)}${esc(JOB.note||'')}</div><div class="prog">${pr}</div>${stageBar()}
       ${(JOB.renders||[]).filter(r=>/^https:\/\//.test(r.url||'')).map(r=>`<a class="r3d" href="${esc(r.url)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>${esc(r.label)}</a>`).join('')}</div>
-    ${JOBS.length>1?`<div class="jobs">${JOBS.map(j=>`<button class="jobchip${j.id===JOB.id?' on':''}" data-job="${esc(j.id)}">${esc(j.name)}<small class="chipst">${STAGES[stageOf(j)]}</small></button>`).join('')}</div>`:''}</section>
+    ${jobChips()}</section>
     <div class="tiles">
       ${T('frames','<path d="M3 17l14-14 4 4L7 21H3zM14 6l4 4"/>','Face frames','Cut list by width')}
       ${T('layout','<path d="M4 3h16v18H4zM8 3v18M16 3v18M8 9h8"/>','Frame layout','Build from the back')}
@@ -664,7 +667,7 @@ function home(){
       ${T('mm','<path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h2M8 17h2"/>','Mid Michigan','Order file')}
       ${T('price','<path d="M12 3v18M17 7H9.5a2.5 2.5 0 0 0 0 5h5a2.5 2.5 0 0 1 0 5H7"/>','Price','Quote + ballpark')}
     </div>`;
-  main.insertAdjacentHTML('beforeend', acctBar()); bindAcct(); bindStages();
+  main.insertAdjacentHTML('beforeend', acctBar()); bindAcct(); bindStages(); bindChips();
   main.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>location.hash=b.dataset.go);
   main.querySelectorAll('[data-job]').forEach(b=>b.onclick=()=>{ const j=JOBS.find(x=>x.id===b.dataset.job); if(j){ openJob(j); home(); } });
 }
@@ -1155,7 +1158,8 @@ function addView(){
 function openAdd(){ const rooms=[...new Set([...(JOB.rooms||[]),...JOB.cabs.map(c=>c.room)].filter(Boolean))];
   const rm=rooms[0]||'Kitchen'; AD={id:nextId(), kind:'base', w:0, p:0, ls:'std', rs:'std', room:rm, name:'', wall:lsGet('dsf-wall-'+JOB.id+'-'+rm,0)}; addView(); window.scrollTo(0,0); }
 /* ===== Job status on Home ===== */
-const STAGES=['Design','Ordered','Cutting','Building','Install'];
+const STAGES=['Design','Ordered','Cutting','Building','Install','Done'];
+const DONE=STAGES.length-1, isDone=j=>stageOf(j)===DONE;
 function stageOf(j){ const s=String(j.status||'').toLowerCase(); const i=STAGES.findIndex(x=>x.toLowerCase()===s); return i<0?0:i; }
 function nextLine(){
   const i=stageOf(JOB), pr=progress(), left=([,d,n])=>n-d;
@@ -1163,16 +1167,28 @@ function nextLine(){
   if(i===1) return 'Next: Mid Michigan is ordered — rip frame stock and start cutting.';
   if(i===2){ const a=left(pr[0]), b=left(pr[2]); return a||b ? `Next: ${a} frame part${a===1?'':'s'} and ${b} box part${b===1?'':'s'} left to cut.` : 'Everything is cut — move it to Building.'; }
   if(i===3){ const a=left(pr[1]); return a ? `Next: ${a} frame${a===1?'':'s'} left to build, then boxes and finish.` : 'Frames are built — boxes, finish, then install.'; }
-  return 'Install — feet, level, kicks, then crown. Check Install notes.';
+  if(i===4) return 'Install — feet, level, kicks, then crown. Check Install notes.';
+  return 'Finished — filed under Finished jobs. Tap another stage to reopen it.';
 }
 function stageBar(){
   const i=stageOf(JOB);
-  return `<div class="stages">${STAGES.map((s,k)=>`<button class="stg${k<i?' past':''}${k===i?' on':''}" data-stage="${k}"${db?'':' disabled'}>${s}</button>`).join('')}</div><div class="nextl">${esc(nextLine())}</div>`;
+  return `<div class="stages">${STAGES.map((s,k)=>`<button class="stg${k<i?' past':''}${k===i?' on':''}${k===DONE?' stdone':''}" data-stage="${k}"${db?'':' disabled'} aria-label="${s}">${k===DONE?'✓':s}</button>`).join('')}</div><div class="nextl">${esc(nextLine())}</div>`;
 }
 function bindStages(){
   main.querySelectorAll('[data-stage]').forEach(b=>b.onclick=async()=>{ const s=STAGES[+b.dataset.stage]; if(JOB.status===s) return;
-    JOB.status=s; home(); try{ await db.doc('jobs/'+JOB.id).update({status:s}); }catch(e){ alertMsg("Couldn't save the status — check the Wi-Fi."); } });
+    JOB.status=s; const live=JOBS.find(x=>x.id===JOB.id); if(live) live.status=s; home(); try{ await db.doc('jobs/'+JOB.id).update({status:s}); }catch(e){ alertMsg("Couldn't save the status — check the Wi-Fi."); } });
 }
+
+/* ===== Job chips: active up front, finished tucked away ===== */
+let SHOWDONE=false;
+function jobChips(){
+  const chip=j=>`<button class="jobchip${j.id===JOB.id?' on':''}" data-job="${esc(j.id)}">${esc(j.name)}<small class="chipst">${STAGES[stageOf(j)]}</small></button>`;
+  const act=JOBS.filter(j=>!isDone(j)||j.id===JOB.id), done=JOBS.filter(j=>isDone(j)&&j.id!==JOB.id);
+  let h=act.length>1?`<div class="jobs">${act.map(chip).join('')}</div>`:'';
+  if(done.length) h+=`<button class="donetog" id="doneTog">${SHOWDONE?'Hide':'Show'} finished jobs (${done.length})</button>`+(SHOWDONE?`<div class="jobs donejobs">${done.map(chip).join('')}</div>`:'');
+  return h;
+}
+function bindChips(){ const t=document.getElementById('doneTog'); if(t) t.onclick=()=>{ SHOWDONE=!SHOWDONE; home(); }; }
 
 /* ===== Saw mode: one cut at a time, big numbers, read aloud ===== */
 const FW={2:'a half',4:'a quarter'}; 
@@ -1611,7 +1627,7 @@ function listenJobs(){
     JOBS=sn.docs.map(d=>unpackJob(d.id,d.data())).filter(j=>Array.isArray(j.cabs)).sort((a,b)=>(a.order??99)-(b.order??99)||String(a.name).localeCompare(String(b.name)));
     if(!JOBS.length){ JOB=null; dbState='empty'; route(true); return; }
     dbState='ok';
-    const want=(JOB&&JOB.id)||lsGet('dsf-job',null), j=JOBS.find(x=>x.id===want)||JOBS[0];
+    const want=(JOB&&JOB.id)||lsGet('dsf-job',null), j=JOBS.find(x=>x.id===want)||JOBS.find(x=>!isDone(x))||JOBS[0];
     if(!JOB || JOB.id!==j.id) openJob(j); else JOB=j;
     if(!ED&&!AD&&!SAW&&!NJ&&!WL&&!SK) route(true);
   }, ()=>{ clearTimeout(timer); if(!JOB){ dbState='slow'; route(true); } });

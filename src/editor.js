@@ -158,7 +158,8 @@ function addView(){
 function openAdd(){ const rooms=[...new Set([...(JOB.rooms||[]),...JOB.cabs.map(c=>c.room)].filter(Boolean))];
   const rm=rooms[0]||'Kitchen'; AD={id:nextId(), kind:'base', w:0, p:0, ls:'std', rs:'std', room:rm, name:'', wall:lsGet('dsf-wall-'+JOB.id+'-'+rm,0)}; addView(); window.scrollTo(0,0); }
 /* ===== Job status on Home ===== */
-const STAGES=['Design','Ordered','Cutting','Building','Install'];
+const STAGES=['Design','Ordered','Cutting','Building','Install','Done'];
+const DONE=STAGES.length-1, isDone=j=>stageOf(j)===DONE;
 function stageOf(j){ const s=String(j.status||'').toLowerCase(); const i=STAGES.findIndex(x=>x.toLowerCase()===s); return i<0?0:i; }
 function nextLine(){
   const i=stageOf(JOB), pr=progress(), left=([,d,n])=>n-d;
@@ -166,13 +167,25 @@ function nextLine(){
   if(i===1) return 'Next: Mid Michigan is ordered — rip frame stock and start cutting.';
   if(i===2){ const a=left(pr[0]), b=left(pr[2]); return a||b ? `Next: ${a} frame part${a===1?'':'s'} and ${b} box part${b===1?'':'s'} left to cut.` : 'Everything is cut — move it to Building.'; }
   if(i===3){ const a=left(pr[1]); return a ? `Next: ${a} frame${a===1?'':'s'} left to build, then boxes and finish.` : 'Frames are built — boxes, finish, then install.'; }
-  return 'Install — feet, level, kicks, then crown. Check Install notes.';
+  if(i===4) return 'Install — feet, level, kicks, then crown. Check Install notes.';
+  return 'Finished — filed under Finished jobs. Tap another stage to reopen it.';
 }
 function stageBar(){
   const i=stageOf(JOB);
-  return `<div class="stages">${STAGES.map((s,k)=>`<button class="stg${k<i?' past':''}${k===i?' on':''}" data-stage="${k}"${db?'':' disabled'}>${s}</button>`).join('')}</div><div class="nextl">${esc(nextLine())}</div>`;
+  return `<div class="stages">${STAGES.map((s,k)=>`<button class="stg${k<i?' past':''}${k===i?' on':''}${k===DONE?' stdone':''}" data-stage="${k}"${db?'':' disabled'} aria-label="${s}">${k===DONE?'✓':s}</button>`).join('')}</div><div class="nextl">${esc(nextLine())}</div>`;
 }
 function bindStages(){
   main.querySelectorAll('[data-stage]').forEach(b=>b.onclick=async()=>{ const s=STAGES[+b.dataset.stage]; if(JOB.status===s) return;
-    JOB.status=s; home(); try{ await db.doc('jobs/'+JOB.id).update({status:s}); }catch(e){ alertMsg("Couldn't save the status — check the Wi-Fi."); } });
+    JOB.status=s; const live=JOBS.find(x=>x.id===JOB.id); if(live) live.status=s; home(); try{ await db.doc('jobs/'+JOB.id).update({status:s}); }catch(e){ alertMsg("Couldn't save the status — check the Wi-Fi."); } });
 }
+
+/* ===== Job chips: active up front, finished tucked away ===== */
+let SHOWDONE=false;
+function jobChips(){
+  const chip=j=>`<button class="jobchip${j.id===JOB.id?' on':''}" data-job="${esc(j.id)}">${esc(j.name)}<small class="chipst">${STAGES[stageOf(j)]}</small></button>`;
+  const act=JOBS.filter(j=>!isDone(j)||j.id===JOB.id), done=JOBS.filter(j=>isDone(j)&&j.id!==JOB.id);
+  let h=act.length>1?`<div class="jobs">${act.map(chip).join('')}</div>`:'';
+  if(done.length) h+=`<button class="donetog" id="doneTog">${SHOWDONE?'Hide':'Show'} finished jobs (${done.length})</button>`+(SHOWDONE?`<div class="jobs donejobs">${done.map(chip).join('')}</div>`:'');
+  return h;
+}
+function bindChips(){ const t=document.getElementById('doneTog'); if(t) t.onclick=()=>{ SHOWDONE=!SHOWDONE; home(); }; }

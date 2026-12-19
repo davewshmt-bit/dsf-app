@@ -53,8 +53,8 @@ rep("""    add('34', sd, sd, sh, 2, 'side ×2', 'side');
     if((f.muls||[]).length){ const nP=f.muls.length*2; add('34', sd, sd, r16(sh-2*T), nP, 'partitions ×'+nP, 'side', 'Two back to back behind each mullion · between the top and bottom'); }
     add('34', sd, sd, r16(w), 2, 'top + bottom', 'part', c.crownToCeiling?'Top sits flush with bottom of the top rail':'Top flush with top of cabinet');""")
 rep('<div class="prog">${pr}</div>','<div class="prog">${pr}</div>${stageBar()}')
-rep("""  main.insertAdjacentHTML('beforeend', acctBar()); bindAcct();""","""  main.insertAdjacentHTML('beforeend', acctBar()); bindAcct(); bindStages();""")
-rep("""<button class="jobchip${j.id===JOB.id?' on':''}" data-job="${esc(j.id)}">${esc(j.name)}</button>""","""<button class="jobchip${j.id===JOB.id?' on':''}" data-job="${esc(j.id)}">${esc(j.name)}<small class="chipst">${STAGES[stageOf(j)]}</small></button>""")
+rep("""  main.insertAdjacentHTML('beforeend', acctBar()); bindAcct();""","""  main.insertAdjacentHTML('beforeend', acctBar()); bindAcct(); bindStages(); bindChips();""")
+rep("""${JOBS.length>1?`<div class="jobs">${JOBS.map(j=>`<button class="jobchip${j.id===JOB.id?' on':''}" data-job="${esc(j.id)}">${esc(j.name)}</button>`).join('')}</div>`:''}""","""${jobChips()}""")
 
 rep("const ow=op.w, oh=op.h, fw=r16(ow-0.1875), fh=r16(oh-0.1875), pw=r16((ow-0.25)/2), boxH=op.boxH||bh(oh);",
 "const ov=(job.price&&job.price.style)==='overlay', ow=op.w, oh=op.h, fw=r16(ov?ow+1:ow-0.1875), fh=r16(ov?oh+1:oh-0.1875), pw=r16(ov?(ow+0.875)/2:(ow-0.25)/2), boxH=op.boxH||bh(oh);")
