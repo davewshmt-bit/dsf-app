@@ -70,7 +70,7 @@
 .mval{font:700 14px Manrope,system-ui,sans-serif;color:var(--act);min-height:20px;margin:4px 2px;text-align:center}.mval.err{color:#c0392b}
 .mpad{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-top:8px}.mpad4{grid-template-columns:repeat(4,1fr)}
 .mk{min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:800 20px Manrope,system-ui,sans-serif;padding:0;touch-action:manipulation}
-.mk.mf{font-size:13px;min-height:42px}.mk.mx{font-size:14px;background:var(--bg)}.mk:active{background:var(--honey);color:#fff}
+.mk.mf{font-size:12px;min-height:40px;letter-spacing:-.3px}.mk.mx{font-size:14px;background:var(--bg)}.mk:active{background:var(--honey);color:#fff}
 .mbar{display:flex;gap:8px;margin-top:14px;position:sticky;bottom:0;background:var(--bg);padding:8px 0}.mbar button{flex:1;min-height:54px;font-size:16px}.mbar button:disabled{opacity:.35}
 .mcho{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mcho button{min-height:60px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:800 16px Manrope,system-ui,sans-serif}.mcho button.on{background:var(--honey);color:#fff;border-color:var(--honey)}
 .mchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.mchips button{min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 14px Manrope,system-ui,sans-serif}.mchips button.on{background:var(--honey);color:#fff;border-color:var(--honey)}
@@ -82,3 +82,8 @@
 .mroom .mssvg{width:96px}
 .len .dec{font:600 13px Manrope,system-ui,sans-serif;color:var(--mut);letter-spacing:0;margin-top:2px}
 .sawdec{font:700 min(7vw,34px) Manrope,system-ui,sans-serif;color:#a8927a;margin-top:6px;letter-spacing:1px}
+
+.mtopr{display:flex;align-items:center;gap:8px}.msaved{font:700 12px Manrope,system-ui,sans-serif;color:var(--mut)}.msaved.sync{color:#5d6b3a}.msaved.err{color:#b4462e}
+.mtopbtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 11px;font:800 13px Manrope,system-ui,sans-serif}
+.mcas{margin:4px 0 0;display:flex;align-items:center}.mcas button{min-height:34px;padding:4px 10px;font-size:13px}#mSame{margin-left:auto}
+.mphoto{background:#e3a453;color:#2a1d12;border-radius:12px;padding:12px 14px;font:800 15px Manrope,system-ui,sans-serif;margin:8px 0}
