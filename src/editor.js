@@ -12,7 +12,8 @@ function parseIn(s){ s=String(s).trim().replace(/"/g,''); const m=s.match(/^(\d+
   if(m[4]) return +m[4]/+m[5]; return +m[1]+(m[2]?+m[2]/+m[3]:0); }
 function splitOps(c,k,spec){
   const f=c.frame, H=c.stated[1], A=H-f.tr-f.br-(spec.length-1)*I;
-  const fixed=spec.filter(x=>x!=='r').reduce((s,x)=>s+x,0), n=spec.filter(x=>x==='r').length, each=f16((A-fixed)/n);
+  // 3-1/4" kick: the bottom opening takes the extra 3/4", so upper rails still line up across the run
+  const fixed=spec.filter(x=>x!=='r').reduce((s,x)=>s+x,0), n=spec.filter(x=>x==='r').length, each=f16((A-fixed-(c.kind==='base'&&c.kick===S.KICK?0.75:0))/n);
   let left=A-fixed-each*(n-1), seen=0;
   return spec.map(x=>x!=='r'?x:(++seen===n?r16(left):each));
 }
@@ -107,8 +108,8 @@ function buildCab(){
   const a=AD, W=a.w, scribeW=(JOB.price&&JOB.price.style)==='overlay'?2:1.75, sw=k=>k==='scribe'?scribeW:STILES.find(s=>s[0]===k)[2];
   const ls=sw(a.ls), rs=sw(a.rs), n=W>36?Math.ceil(W/36):1, muls=Array(n-1).fill(I), open=W-ls-rs-sum(muls);
   const each=Math.floor(open/n*8)/8, cols=Array.from({length:n},(_,i)=>({w:i<n-1?each:r16(open-each*(n-1))}));
-  const up=a.kind==='upper', ud=upperDefaults(), H=up?ud.H:30.5;
-  const c={id:a.id, kind:a.kind, ...(JOB.ffSpecies?{ffSpecies:JOB.ffSpecies}:{}), name:a.name||(up?'Upper':'Base'), room:a.room||'Kitchen', D:up?12:24, stated:[W,H], shelves:0,
+  const up=a.kind==='upper', ud=upperDefaults(), H=up?ud.H:S.BASE_H;
+  const c={id:a.id, kind:a.kind, ...(JOB.ffSpecies?{ffSpecies:JOB.ffSpecies}:{}), name:a.name||(up?'Upper':'Base'), room:a.room||'Kitchen', D:up?12:24, ...(up?{}:{kick:S.KICK}), stated:[W,H], shelves:0,
     frame:{ls, rs, tr:up?2.5:I, br:I, cols}};
   if(muls.length) c.frame.muls=muls;
   if(up) c.crownToCeiling=ud.crown;
@@ -167,7 +168,7 @@ function nextLine(){
   if(i===1) return 'Next: Mid Michigan is ordered — rip frame stock and start cutting.';
   if(i===2){ const a=left(pr[0]), b=left(pr[2]); return a||b ? `Next: ${a} frame part${a===1?'':'s'} and ${b} box part${b===1?'':'s'} left to cut.` : 'Everything is cut — move it to Building.'; }
   if(i===3){ const a=left(pr[1]); return a ? `Next: ${a} frame${a===1?'':'s'} left to build, then boxes and finish.` : 'Frames are built — boxes, finish, then install.'; }
-  if(i===4) return 'Install — feet, level, kicks, then crown. Check Install notes.';
+  if(i===4) return 'Install — levelers, level, kicks, then crown. Check Install notes.';
   return 'Finished — filed under Finished jobs. Tap another stage to reopen it.';
 }
 function stageBar(){

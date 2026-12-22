@@ -216,7 +216,8 @@ main>*{animation:rise .35s ease-out both}
 {
 /* ===== DSF Standard numbers (plain math, no AI) ===== */
 const S = { T:0.700, B:0.450, F:0.75, KERF:0.125, STRIP:96, SHEET_W:48, MEMBER:1.4375,
-            BASE_RIP:22.75, UPPER_RIP:10.75 };
+            BASE_RIP:22.75, UPPER_RIP:10.75,
+            KICK:3.25, BASE_H:31.25 };   // 12/22/2026: 3-1/4" kick on PMI Smile levelers (was 4" / 30-1/2")
 const I = S.MEMBER;
 
 /* Jobs live in the artifact's database (jobs/<id>); none are built into the page. */
@@ -232,6 +233,10 @@ function frac(x){
 }
 function ftin(x){ const f=Math.floor(x/12), i=x-f*12; return f+"' "+frac(i); }
 const sum = a => a.reduce((s,x)=>s+x,0);
+/* Levelers: bases and talls on a kick, 4 each, 6 at 36" and wider. Cabinets built to the 3-1/4" kick carry kick:3.25. */
+const onFeet = c => (c.kind==='base'||c.kind==='tall'||(c.kind==='corner'&&!!(c.corner||{}).base)) && !c.noFeet && c.D>=20;
+const levelers = c => onFeet(c) ? (c.stated[0]>=36?6:4) : 0;
+const oldKick = job => job.cabs.filter(c=>onFeet(c) && c.kick!==S.KICK).map(c=>c.id);
 const sideDepth = c => c.sideDepth || (c.D===24 ? S.BASE_RIP : c.D===12 ? S.UPPER_RIP : down16(c.D - S.F - S.B));
 
 /* ===== Face frame ===== */
@@ -307,8 +312,6 @@ function boxParts(c){
         add('12', null, sideH, 0, 1, 'back'+nm, 'back', 'Blind box — size it before cutting', true); return; }
       add('34', sd, sd, r16(w), tall?2:1, (tall?'top + bottom':'bottom')+nm, 'part', tall?(c.crownToCeiling?'Top sits flush with bottom of the top rail':'Top flush with top of cabinet'):'');
       add('12', null, sideH, r16(w+2*T), 1, 'back'+nm, 'back');
-      if(i===0 && !c.noFeet && c.D>=20){ const n=(c.stated[0]>=36?6:4)/2;
-        add('34', null, 3, sd, n, 'runner pads ×'+n, 'pad', '3" wide from rip offcuts · glue + screw under the bottom near each side · Axilo plates screw to them'); }
       if(i===0 && c.shelves) add('34', sd, sd-0.125, r16(w-0.125), c.shelves, 'shelf'+(c.shelves>1?' ×'+c.shelves:''), 'shelf', 'Band front edge · rip 1/8" off the strip');
     });
   }
@@ -326,6 +329,15 @@ function boxParts(c){
     add('34', sd, sd, H, 2, 'side panel ×2', 'side', 'Full height to the floor');
     add('34', sd, sd, r16(w), 2, 'top + bottom', 'part', 'Box over the fridge');
     add('12', null, r16(boxH), r16(w+2*T), 1, 'back', 'back', 'Over the fridge only');
+  }
+  else if(c.kind==='corner' && c.corner && !(c.extras||[]).length){  // standard 45° corner box; clip back is 3/4" on both
+    const b=!!c.corner.base, {H}=frameOf(c), f=c.frame, k=b?{side:23.8125,sq:34.1875,wall:30.125}:{side:11.8125,sq:22.1875,wall:18.125};
+    const sh = b ? H : H-(f.br-T)-(c.crownToCeiling?(f.tr-T):0);
+    add('34', k.side, k.side, sh, 2, 'side ×2', 'part', 'Long point · 45° bevel on the front edge');
+    add('34', k.sq, k.sq, k.sq, b?1:2, b?'bottom':'top + bottom', 'part', 'Clip front at 10-3/8 legs, back at 5-3/4 legs — see sketch'+(b?' · open top':''));
+    add('12', null, k.wall, sh, 2, 'wall backs ×2', 'back', b?'Calculated, not built yet — check on the first box before cutting':'No left/right');
+    add('34', 8.125, 8.125, sh, 1, 'clip back', 'part', '3/4" · bevel both edges · fit to the box');
+    if(b) add('34', 4, 4, 40, 1, 'pole strip', 'part', 'Cut long · front to back on the diagonal, top rail to clip back · removable, holds the susan pole');
   }
   (c.extras||[]).forEach(e=>P.push({mat:e.mat, strip:e.mat==='34'?e.rip:null, rip:e.rip, L:e.L, qty:e.qty, cab:c.id, label:e.label, type:'extra', note:e.note||''}));
   return P;
@@ -370,6 +382,7 @@ function drillPlan(c, side){
 }
 /* ===== Mid Michigan (Allmoxy) import file — v3 fixed column layout, see standards/Mid Michigan Import.md =====
    Inset: front = opening − 3/16"; pair = (opening − 1/4") ÷ 2 each. Fronts 6" and under get 1-1/2" rails.
+   Doors over 48" tall → DS 120 with a 2-1/4" mid rail, no rail in the face frame (12/22/2026).
    Boxes: width = opening − 3/8" (down to 1/16"), height = opening − 1-1/4" down to 1/2", depth 21" unless set.
    End panels ordered oversize: base/tall +1/4" W +1/2" H, upper +1/8" W; over 48" tall → DS 120 with a mid rail. */
 function openingsOf(c){
@@ -383,7 +396,7 @@ function mmOrder(job){
   const MM0=job.mm||{wood:'Maple - Select',panel:'3/8" MDF'}, ED='ED 199 - 1/16" Radius';
   let mm=MM0, wood=MM0.wood, panel=MM0.panel, cm='';
   const rows=[], add=(group,cells,qty,w,h,ref,d,extra)=>rows.push({group,cells,qty,w,h,ref,d,extra:extra||[],wood});
-  const door=(qty,w,h,ref)=>add('DOORS',['Standard Door',wood,panel,'DS 100','P 400','SR 550',ED,2.25,2.25,2.25,2.25,0,'None','DOORS'+cm],qty,w,h,ref,null,['None','',ref]);
+  const door=(qty,w,h,ref)=>{ const tl=h>48; add('DOORS',['Standard Door',wood,panel,tl?'DS 120':'DS 100','P 400','SR 550',ED,2.25,2.25,2.25,2.25,tl?2.25:0,tl?'Top 1/2, Bottom 1/2':'None','DOORS'+cm],qty,w,h,ref,null,['None','',ref]); };
   const glass=(qty,w,h,ref)=>add('GLASS',['Glass Frame Door',wood,'DS 100-G','SR 550',ED,mm.retainer||'None',2.25,2.25,2.25,2.25,0,'None','GLASS'+cm],qty,w,h,ref,null,['None','','1',ref]);
   const front=(qty,w,h,ref)=>{ const r=h<=6?1.5:2.25; add('DRAWER FRONTS',['5 Piece Drawer Front',wood,panel,'DF 200 (5pc. Panel)','P 400','SR 550',ED,2.25,2.25,r,r,'DRAWER FRONTS'+cm],qty,w,h,ref,null,[ref]); };
   const box=(qty,w,h,d,scoop)=>add('DRAWER BOXES',['Dovetail Drawer Box','DRW 100','5/8" Brown Maple','1/4" Brown Maple','BE 2','1/2" Inset','Clear Finish','1-3/8" Notch','Side to Side','DRAWER BOXES'],qty,w,h,'',d,[scoop?'Y':'N']);
@@ -421,12 +434,12 @@ function mmOrder(job){
   return {rows:out, files, csv:files.length?files[0].csv:''};
 }
 /* ===== Pricing — standards/Pricing.md: quote = materials × 2.7, + contingency, + 10% painted =====
-   Unit costs (latest invoices): Mid Michigan $/sq ft, box formula; D&M sheets; HDL hardware; Axilo; finish; supplies. */
+   Unit costs (latest invoices): Mid Michigan $/sq ft, box formula; Johnson's sheets (10/26/2026); HDL hardware; PMI Smile; finish; supplies. */
 const PR={ mmSqft:{'Maple - Select':17.40,'White Oak - Select':26.00}, ds120:20.13/17.40, mmTax:1.06,
   box21:(w,h)=>19.47+0.572*w+4.077*h+0.1992*w*h, boxDepth:{18:0.93,21:1,27:1.15}, scoop:6.30,
-  sheet:{'34':50.42,'12':42,'cc':75.98,'wo34':95.68,'wo12':80}, sheetTax:1.10,
-  ffPerLF15:0.91, hingeIn:4.00+0.69, slide21:20.11, slide18:18.39, lockIn:6.88, movento27:45.40, moventoLock:4.62, bins:16.28, hwTax:1.11,
-  footAllIn:4, supplies:10, crownLF:3 };
+  sheet:{'34':65.00,'12':47.20,'cc':62.88,'wo34':95.68,'wo12':80}, sheetTax:1.06, woTax:1.10,  // birch + combo: Johnson's, 6% MI · white oak ply: still D&M, 7% + 3% card
+  ffPerLF15:0.91, hingeIn:4.00+0.69, slide21:20.11, slide18:18.39, lockIn:2.82, tipOut:16.13, movento27:45.40, moventoLock:4.62, bins:16.28, hwTax:1.11,
+  leveler:1.24+0.81, kickClip:0.77, supplies:10, crownLF:3 };
 function priceJob(job){
   const P=job.price||{}, mult=P.mult||2.7, cont=(P.cont||0)/100, painted=P.painted!==false;
   const lines=[], guess=[];
@@ -445,16 +458,16 @@ function priceJob(job){
   const area=m=>parts.filter(p=>p.mat===m&&!p.tbd).reduce((s,p)=>s+p.rip*p.L*p.qty,0)/144;
   const nSheets=m=>{ const a=area(m); return a? Math.ceil(a/32/0.8) : 0; };
   const s12=nSheets('12'), scc=nSheets('cc'), swo=nSheets('wo34'), swo12=nSheets('wo12');
-  sg+=s12*PR.sheet['12']+scc*PR.sheet.cc+swo*PR.sheet.wo34+swo12*PR.sheet.wo12;
+  sg=(sg+s12*PR.sheet['12']+scc*PR.sheet.cc)*PR.sheetTax+(swo*PR.sheet.wo34+swo12*PR.sheet.wo12)*PR.woTax;
   if(swo12) guess.push('1/2" white oak ply price guessed ($80/sheet)');
-  lines.push([`Sheet goods (${st.sheets} birch${s12?` · ${s12} backs`:''}${scc?` · ${scc} combo`:''}${swo?` · ${swo} white oak`:''})`, sg*PR.sheetTax]);
+  lines.push([`Sheet goods (${st.sheets} birch${s12?` · ${s12} backs`:''}${scc?` · ${scc} combo`:''}${swo?` · ${swo} white oak`:''})`, sg]);
   // face frames
   const ff=job.cabs.flatMap(frameParts).reduce((s,p)=>s+p.L/12*PR.ffPerLF15*(p.w/1.5)*(p.sp==='White oak'?1.6:1),0)*1.15;
   if(job.cabs.some(c=>c.ffSpecies==='White oak')) guess.push('White oak frame lumber guessed at 1.6× soft maple');
   if(painted && job.cabs.some(c=>c.ffSpecies)) guess.push('Painted +10% is applied to the whole job, including the clear-finished island');
   lines.push(['Face frame lumber (+15%)', ff]);
   // hardware per opening
-  let hw=0, feet=0, nCab=0;
+  let hw=0, feet=0, clips=0, tips=0, nCab=0;
   job.cabs.forEach(c=>{ if(c.kind==='stile'||c.kind==='endframe') return; nCab+= (c.kind==='base'||c.kind==='tall') ? (c.frame.muls||[]).length+1 : 1;
     const dep=c.boxDepth||21;
     openingsOf(c).forEach(op=>{ const t=op.t, h=op.h, hinges=(w,hh)=> (hh>48&&w>13?3:2)*PR.hingeIn;
@@ -462,11 +475,13 @@ function priceJob(job){
       else if(t==='pair'||t==='glasspair'||t==='pocket') hw+=2*hinges(op.w/2,h);
       else if(t==='drawer'||t==='trash'||t==='slab') hw+= dep===27 ? PR.movento27+PR.moventoLock : (dep===18?PR.slide18:PR.slide21)+PR.lockIn + (t==='trash'?PR.bins:0);
     });
-    if((c.kind==='base'||c.kind==='tall') && !c.noFeet && c.D>=20) feet += c.stated[0]>=36?6:4;
+    const n=levelers(c); feet+=n; clips+=n/2;
+    if(!c.noTip && c.frame && c.frame.cols) tips+=openingsOf(c).filter(op=>op.t==='false'||op.t==='falseslab').length;
   });
   if(job.cabs.some(c=>(c.frame&&c.frame.cols||[]).some(k=>(k.types||[]).includes('pocket')))) guess.push("Jed's pocket door hardware not priced yet");
   lines.push(['Hinges, slides, locking devices (+ tax, shipping)', hw*PR.hwTax]);
-  lines.push([`Axilo feet (${feet})`, feet*PR.footAllIn]);
+  if(feet) lines.push([`Smile levelers (${feet}) + ${clips} kick clips`, (feet*PR.leveler+clips*PR.kickClip)*PR.hwTax]);
+  if(tips) lines.push([`Tip-out trays (${tips})`, tips*PR.tipOut*PR.hwTax]);
   const fin = painted ? 300+25*nCab : 150+15*nCab + (P.stained?50:0);
   lines.push([painted?'Finish (painted)':'Finish (clear)', fin]);
   lines.push([`Shop supplies (${nCab} boxes)`, nCab*PR.supplies]);
@@ -479,13 +494,13 @@ function priceJob(job){
   const inset=(P.style||'inset')==='inset'? nDoorFronts*40 : 0, ball=(lf+inset)*(painted?1.10:1);
   return {lines, materials, mult, cont, contAmt, painted, paintAmt, quote, base, ball, lf, inset, nDoorFronts, guess, deposit:quote/3};
 }
-globalThis.DSF={S,frac,ftin,frameOf,frameParts,boxParts,strips,sideDepth,r16,sum,drillPlan,mmOrder,priceJob,rowRails};
+globalThis.DSF={S,frac,ftin,frameOf,frameParts,boxParts,strips,sideDepth,r16,sum,drillPlan,mmOrder,priceJob,rowRails,levelers,oldKick};
 }
 </script>
 
 <script>
 {
-const {S,frac,ftin,frameOf,frameParts,boxParts,strips,sideDepth,r16,sum,drillPlan,mmOrder,priceJob,rowRails}=DSF;
+const {S,frac,ftin,frameOf,frameParts,boxParts,strips,sideDepth,r16,sum,drillPlan,mmOrder,priceJob,rowRails,levelers,oldKick}=DSF;
 const main=document.getElementById('main'), tabsEl=document.getElementById('tabs');
 /* ===== Saved jobs + synced checkmarks (artifact database) ===== */
 let JOB=null, JOBS=[], db=null, store={}, pending={}, writing=false, flushT=null, chkRef=null, unsubChk=null, dbState='loading';
@@ -578,8 +593,9 @@ function home(){
 }
 
 /* ---- Office: cabinet list ---- */
+const kickWarn=()=>{ const o=isDone(JOB)?[]:oldKick(JOB); return o.length?`<div class="cab"><div class="check bad">✗ Still on the old 4" kick: ${esc(o.join(', '))}</div><div class="tip" style="margin:8px 0 0">Don't cut or order these yet. Ask Claude for a jobs file on the 3-1/4" kick.</div></div>`:''; };
 function office(){
-  let h=`<div class="tip">${JOB.cabs.length} cabinets, in build order. Frame sizes are added up from the parts — a red line means they don't match the design.</div>`;
+  let h=`<div class="tip">${JOB.cabs.length} cabinets, in build order. Frame sizes are added up from the parts — a red line means they don't match the design.</div>`+kickWarn();
   JOB.cabs.forEach(c=>{
     if(c.kind==='stile'){ h+=`<div class="cab"><div class="room">${esc(c.room)}</div><h3>${esc(c.id)} · ${esc(c.name)}</h3>
       <div class="dims num">${frac(c.stile.w)} stile × ${frac(c.stile.L)}</div></div>`; return; }
@@ -599,7 +615,7 @@ function office(){
 function mmView(){
   const o=mmOrder(JOB), G=['DOORS','GLASS','END PANELS','DRAWER FRONTS','DRAWER BOXES'];
   const NAMES={'DOORS':'Doors','GLASS':'Glass doors','END PANELS':'End panels','DRAWER FRONTS':'Drawer fronts','DRAWER BOXES':'Drawer boxes'};
-  let h=`<div class="tip">Upload in <b>Firefox</b> → Import Order → leave <b>"Allow me to match the fields" unchecked</b>. One file per wood species. Hinge boring is None — you bore on the MiniPress.</div>`;
+  let h=`<div class="tip">Upload in <b>Firefox</b> → Import Order → leave <b>"Allow me to match the fields" unchecked</b>. One file per wood species. Hinge boring is None — you bore on the MiniPress.</div>`+kickWarn();
   if((JOB.mmNotes||[]).length) h+=`<div class="cab"><h3>Not in these files</h3><ul>${JOB.mmNotes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`;
   o.files.forEach((fl,fi)=>{
     const cnt=g=>fl.rows.filter(r=>r.group===g).reduce((s,r)=>s+r.qty,0), present=G.filter(g=>cnt(g));
@@ -611,7 +627,7 @@ function mmView(){
       h+=`<div class="banner" style="background:var(--walnut)"><span class="num">${NAMES[g]}</span><span>${cnt(g)}</span></div><div class="mmlist">`;
       fl.rows.filter(r=>r.group===g).forEach(r=>{
         const size=frac(r.w)+' × '+frac(r.h)+(r.d!=null?' × '+frac(r.d)+' deep':'');
-        const sub = g==='END PANELS' ? (r.cells[3]+' · ordered oversize to scribe') : r.cells[0]==='Slab Drawer Front' ? 'Slab' : g==='DRAWER BOXES' ? '' : (r.cells[9]===1.5?'1-1/2" rails':'');
+        const sub = g==='END PANELS' ? (r.cells[3]+' · ordered oversize to scribe') : r.cells[0]==='Slab Drawer Front' ? 'Slab' : g==='DRAWER BOXES' ? '' : (r.cells[3]==='DS 120'?'DS 120 · center rail in the door':r.cells[9]===1.5?'1-1/2" rails':'');
         h+=`<div class="mmrow"><span class="q num">${r.qty}×</span><span class="sz num">${esc(size)}</span><span class="rf">${esc(r.ref||'')}${sub?`<small>${esc(sub)}</small>`:''}</span></div>`;
       });
       h+=`</div>`;
@@ -862,7 +878,7 @@ function sheets(){
   if(JOB.kicks){ const k=JOB.kicks, tot=sum(k.runs.map(r=>r.L));
     h+=`<div class="banner" style="background:#5c4433"><span class="num">Toe kicks</span><span>5/8" solid</span></div>`;
     h+=card('kick:total', ftin(tot), k.runs.length, 'runs · buy about '+Math.ceil(tot*1.1/12)+' ft with 10% extra',
-      k.runs.map(r=>r.run+' '+frac(r.L)).join(' · '), [k.finishedEnds?k.finishedEnds+' finished end'+(k.finishedEnds>1?'s':'')+(k.endNote?' — '+k.endNote:''):'No finished ends', 'Rip to height on site after the finished floor']); }
+      k.runs.map(r=>r.run+' '+frac(r.L)).join(' · '), [k.finishedEnds?k.finishedEnds+' finished end'+(k.finishedEnds>1?'s':'')+(k.endNote?' — '+k.endNote:''):'No finished ends', '3-1/4" kick space · rip to height on site after the finished floor · clips to the levelers, no nailer']); }
   h+=resetBtn('^(rip|side|p|kick):','Clear sheet goods checkmarks');
   main.innerHTML=h; bindCards();
 }

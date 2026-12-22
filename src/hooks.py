@@ -6,7 +6,7 @@ rep("""      else if(t==='drawer'||t==='trash'||t==='slab') hw+=""","""      els
 rep("""  if(job.cabs.some(c=>(c.frame&&c.frame.cols||[]).some(k=>(k.types||[]).includes('pocket')))) guess.push""","""  if(job.cabs.some(c=>(c.frame&&c.frame.cols||[]).some(k=>(k.types||[]).includes('pullout')))) guess.push('Pull-out: shop-built shelves/box not priced (front + slides are)');
   if(job.cabs.some(c=>(c.frame&&c.frame.cols||[]).some(k=>(k.types||[]).includes('pocket')))) guess.push""")
 rep("""      : f.cols.map((k,i)=>`<li>${f.cols.length>1?'Section '+(i+1)+': ':''}${k.ops.map(o=>frac(k.w)+' × '+frac(o)).join(', ')}</li>`).join('');""",
-"""      : f.cols.map((k,i)=>`<li>${f.cols.length>1?'Section '+(i+1)+': ':''}${k.ops.map((o,j)=>frac(k.w)+' × '+frac(o)+(k.types&&k.types[j]?' '+(TN[k.types[j]]||k.types[j]):'')).join(', ')}</li>`).join('');""")
+"""      : f.cols.map((k,i)=>`<li>${f.cols.length>1?'Section '+(i+1)+': ':''}${k.ops.map((o,j)=>frac(k.w)+' × '+frac(o)+(k.types&&k.types[j]?' '+(TN[k.types[j]]||k.types[j])+(!c.noTip&&/^false(slab)?$/.test(k.types[j])?' + tip-out tray':''):'')).join(', ')}</li>`).join('');""")
 i=s.index("<div class=\"check ${ok?'good':'bad'}\">"); j=s.index("main.innerHTML=h;",i)+len("main.innerHTML=h;")
 seg=s[i:j]
 new=seg.replace("</div></div>`;\n  });\n  main.innerHTML=h;","""</div>
@@ -41,8 +41,6 @@ rep("""    const secs = muls.length ? f.cols.map((k,i)=>{""","""    if(muls.leng
       add('34', sd, sd, partH, nP, 'partitions ×'+nP, 'side', 'Two back to back behind each mullion · sit on the bottom'+(tall?', under the top':'')+' · flush with the mullion edges');
       add('34', sd, sd, r16(w), tall?2:1, (tall?'top + bottom':'bottom')+' (full width)', 'part', tall?(c.crownToCeiling?'Top sits flush with bottom of the top rail':'Top flush with top of cabinet'):'One piece under every section');
       add('12', null, sideH, r16(w+2*T), 1, 'back (full width)', 'back');
-      if(!c.noFeet && c.D>=20){ const n=(c.stated[0]>=36?6:4)/2;
-        add('34', null, 3, sd, n, 'runner pads ×'+n, 'pad', '3" wide from rip offcuts · glue + screw under the bottom · Axilo plates screw to them'); }
       if(c.shelves){ const bays=f.cols.map((k,i)=>({i,w:k.w,door:(k.types||[]).some(t=>/door|pair|glass/.test(t))})); const sel=bays.filter(b=>b.door); (sel.length?sel:[bays[0]]).forEach(b=>
         add('34', sd, sd-0.125, r16(b.w-0.125), c.shelves, 'shelf'+(c.shelves>1?' ×'+c.shelves:'')+(f.cols.length>1?' — section '+(b.i+1):''), 'shelf', 'Band front edge · rip 1/8" off the strip')); }
       return P;
