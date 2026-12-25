@@ -1,0 +1,117 @@
+/* ===== Shop lists: Inventory + Shopping (inventory/<id>, shopping/<id>). The items live in Firestore only, never in this public repo. ===== */
+var SHOP={
+  shopping:{key:'group', cls:'shbuy', first:'next', add:'Add something to buy', groups:[['next','Buy next'],['saving','Saving for'],['hold','On hold or undecided'],['someday','Someday'],['bought','Bought']]},
+  inventory:{key:'cat', cls:'shinv', first:'other', add:'Add something in stock', groups:[['slides','Drawer slides'],['hinges','Hinges and plates'],['level','Levelers'],['sheets','Sheet goods'],['other','Other']]}
+};
+var shData={shopping:null,inventory:null}, shErr={}, shTxt={shopping:{},inventory:{}}, shUnsub=[], shToastT=null;
+var shNum=v=>{ const s=String(v??'').replace(/[^0-9.]/g,''); return s===''||isNaN(+s)?null:+s; };
+var shIsN=v=>typeof v==='number'&&isFinite(v);
+var shMoney=n=>'$'+n.toLocaleString('en-US',{maximumFractionDigits:2});
+var localDay=()=>{ const d=new Date(), p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); };
+var shDay=s=>{ const m=/^(\d+)-(\d+)-(\d+)$/.exec(s||''); return m?`${+m[2]}/${+m[3]}/${m[1]}`:''; };
+var shRef=(t,id)=>FS.doc(t+'/'+id);
+var shIn=(t,g)=>(shData[t]||[]).filter(x=>x[SHOP[t].key]===g).sort((a,b)=>g==='bought'?String(b.boughtOn||'').localeCompare(a.boughtOn||''):(a.order??0)-(b.order??0));
+var shEnd=(t,g)=>Math.max(-1,...shIn(t,g).map(x=>x.order??0))+1;
+/* Only known fields go in, and a stray group lands somewhere visible. */
+function shClean(t,x){
+  const c=SHOP[t], s=k=>String(x[k]??'').trim(), o={name:s('name'),model:s('model'),note:s('note'),order:shIsN(x.order)?x.order:0};
+  o[c.key]=c.groups.some(g=>g[0]===x[c.key])?x[c.key]:c.first;
+  if(t==='shopping'){ o.price=shIsN(x.price)?x.price:null; o.boughtOn=s('boughtOn'); o.was=s('was'); }
+  else { o.qty=shIsN(x.qty)?x.qty:null; o.unit=s('unit')||'each'; o.low=shIsN(x.low)?x.low:null; o.approx=!!x.approx; }
+  return o;
+}
+/* Writes show on screen right away and sync when there's Wi-Fi, so nothing here waits on the network. */
+function shWrite(p){ p.catch(()=>alertMsg("That didn't save. Try again.")); }
+function shToast(t,undo){
+  document.querySelectorAll('.shund').forEach(x=>x.remove()); clearTimeout(shToastT);
+  const m=document.createElement('div'); m.className='toast shund'; m.setAttribute('role','status'); m.innerHTML=`<span>${esc(t)}</span><button>Undo</button>`;
+  m.lastChild.onclick=()=>{ m.remove(); undo(); }; document.body.appendChild(m); shToastT=setTimeout(()=>m.remove(),6000);
+}
+function listenShop(){
+  stopShop();
+  shUnsub=Object.keys(SHOP).map(t=>FS.collection(t).onSnapshot(sn=>{
+    if(sn.metadata&&sn.metadata.fromCache&&!sn.docs.length&&!shData[t]) return;
+    shErr[t]=''; shData[t]=sn.docs.map(d=>({...d.data(),id:d.id})); if(curView()===t) shList(t);
+  }, ()=>{ shErr[t]="Couldn't open this list. Check the Wi-Fi and reopen the app. If it keeps doing it, tell Claude."; if(curView()===t) shList(t); }));
+}
+function stopShop(){ shUnsub.forEach(f=>f()); shUnsub=[]; shData={shopping:null,inventory:null}; shErr={}; shClose(); }
+function shopTile(){ return `<button class="tile wide" data-shop><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v13H3zM7 21v-9h10v9M7 15h10M7 18h10"/></svg><div><b>Shop</b><span>Inventory + Shopping</span></div></button>`; }
+function bindShopTile(){ const b=main.querySelector('[data-shop]'); if(b) b.onclick=()=>{ const v=lsGet('dsf-last-shop',null); location.hash=SHOP[v]?v:'inventory'; }; }
+
+function inventory(){ shopView('inventory'); }
+function shopping(){ shopView('shopping'); }
+function shopView(t){
+  const c=SHOP[t], tx=shTxt[t];
+  if(main.querySelector('#shL')?.dataset.t===t){ shList(t); return; }   // a sync must not wipe what's being typed
+  main.innerHTML=`<div class="${c.cls}"><form class="shadd" id="shAdd"><input class="edin" id="shNew" autocomplete="off" aria-label="${c.add}" placeholder="${c.add}" value="${esc(tx.add)}"><button class="shgo">Add</button></form>
+    <input class="edin shfind" id="shFind" type="search" autocomplete="off" aria-label="Search" placeholder="Search" value="${esc(tx.find)}">
+    <div id="shL" data-t="${t}"></div><button class="reset" id="shCopy">Copy both lists for Claude</button></div>`;
+  const q=i=>document.getElementById(i);
+  q('shNew').oninput=e=>tx.add=e.target.value;
+  q('shFind').oninput=e=>{ tx.find=e.target.value; shList(t); };
+  q('shAdd').onsubmit=e=>{ e.preventDefault(); const name=q('shNew').value.trim(); if(!name) return;
+    if(!shData[t]){ alertMsg('Still loading. Try again in a second.'); return; }
+    const id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    shWrite(shRef(t,id).set(shClean(t,{name,[c.key]:c.first,order:shEnd(t,c.first),qty:1})));
+    q('shNew').value=tx.add=''; alertMsg(t==='shopping'?'Added to Buy next. Tap it for details.':'Added under Other. Tap it to set the count.'); };
+  q('shCopy').onclick=()=>shCopyText(shText(),'Copied. Paste it into Claude.');
+  shList(t);
+}
+function shCopyText(s,ok){ const no=()=>alertMsg("Couldn't copy on this device."); try{ navigator.clipboard.writeText(s).then(()=>alertMsg(ok),no); }catch(e){ no(); } }
+function shText(){
+  return ['inventory','shopping'].map(t=>(t==='inventory'?'INVENTORY':'SHOPPING')+(shData[t]?'':' (not loaded)')+'\n'+SHOP[t].groups.map(([g,n])=>{ const r=shIn(t,g); return r.length?n+':\n'+r.map(x=>'- '+[x.name,x.model,
+    t==='shopping'?(shIsN(x.price)?'about '+shMoney(x.price):''):(shIsN(x.qty)?(x.approx?'about ':'')+x.qty+' '+x.unit:'not counted'),x.boughtOn?'bought '+shDay(x.boughtOn):'',x.note].filter(Boolean).join(' | ')).join('\n'):''; }).filter(Boolean).join('\n')).join('\n\n');
+}
+function shRow(t,x){
+  const got=x.group==='bought'&&t==='shopping', low=t==='inventory'&&shIsN(x.low)&&shIsN(x.qty)&&x.qty<=x.low;
+  const right=t==='shopping'?`${shIsN(x.price)?`<span class="num">${shMoney(x.price)}</span>`:''}<button class="shtick" data-a="tick" aria-label="${got?'Put back on the list':'Mark bought'}: ${esc(x.name)}">✓</button>`
+    : shIsN(x.qty)?`<div class="shstep"><button data-a="less" aria-label="One less ${esc(x.name)}">−</button><div><b class="num">${x.qty.toLocaleString('en-US')}</b><small>${x.approx?'about, ':''}${esc(x.unit||'each')}</small></div><button data-a="more" aria-label="One more ${esc(x.name)}">+</button></div>`
+    : `<button class="edbtn ghost" data-a="open">Count it</button>`;
+  return `<div class="shit${got?' got':''}" data-i="${esc(x.id)}"><button class="shopen" data-a="open"><b>${esc(x.name)}</b>${low?'<span class="shlow">Running low</span>':''}${got&&x.boughtOn?`<span>Bought ${shDay(x.boughtOn)}</span>`:''}${x.note?`<span>${esc(x.note)}</span>`:''}</button><div class="shright">${right}</div>
+    ${x.model?`<button class="shcopy" data-a="copy">${esc(x.model)}<i>Copy</i></button>`:''}</div>`;
+}
+function shList(t){
+  const L=document.getElementById('shL'); if(!L||L.dataset.t!==t) return;
+  const rows=shData[t], q=(shTxt[t].find||'').trim().toLowerCase();
+  if(!rows){ L.innerHTML=`<div class="tip">${esc(shErr[t]||'Opening your list…')}</div>`; return; }
+  L.innerHTML=SHOP[t].groups.map(([g,n])=>{
+    const r=shIn(t,g).filter(x=>!q||[x.name,x.model,x.note].join(' ').toLowerCase().includes(q)); if(!r.length) return '';
+    let s=''; if(t==='shopping'&&g!=='bought'){ const p=r.filter(x=>shIsN(x.price)), m=r.length-p.length; s=[p.length?'About '+shMoney(p.reduce((a,x)=>a+x.price,0)):'',m?m+' with no price':''].filter(Boolean).join(' + '); }
+    return `<section class="shsec"><div class="banner"><span>${n}</span><span>${s}</span></div>${r.map(x=>shRow(t,x)).join('')}</section>`;
+  }).join('')||`<div class="tip">${q?'Nothing matches that search.':'Nothing here yet. Add something above, or import the lists file Claude gave you from Home.'}</div>`;
+  L.onclick=e=>{ const b=e.target.closest('[data-a]'); if(!b) return; const x=rows.find(y=>y.id===b.closest('[data-i]').dataset.i), a=b.dataset.a; if(!x) return;
+    if(a==='open') shEdit(t,x);
+    if(a==='copy') shCopyText(x.model,'Copied '+x.model);
+    if(a==='more'||a==='less'){ const d=a==='more'?1:-Math.min(1,x.qty); if(d) shWrite(shRef(t,x.id).update({qty:firebase.firestore.FieldValue.increment(d)})); }
+    if(a==='tick'){ const back=x.group==='bought', g=back?(x.was&&x.was!=='bought'?x.was:'next'):'bought', old={group:x.group,was:x.was||'',boughtOn:x.boughtOn||''};
+      shWrite(shRef(t,x.id).update(back?{group:g,boughtOn:''}:{group:g,was:x.group,boughtOn:localDay()}));
+      shToast(back?'Back on the list.':'Marked bought.',()=>shWrite(shRef(t,x.id).update(old))); }
+  };
+}
+function shClose(){ document.getElementById('she')?.remove(); }
+function shEdit(t,x){
+  shClose(); const c=SHOP[t]; let g=x[c.key], arm=false;
+  const el=document.createElement('div'); el.id='she'; el.className='ed '+c.cls; el.setAttribute('role','dialog'); el.setAttribute('aria-label','Edit item');
+  const inp=(k,l,extra)=>`<label class="edf">${l}<input data-f="${k}" autocomplete="off" value="${esc(x[k])}" ${extra||''}></label>`;
+  el.innerHTML=`<div class="mtop"><b>Edit item</b><button class="sawx" data-x aria-label="Close">✕</button></div>${inp('name','Name')}${inp('model','Model number')}
+    ${t==='shopping'?inp('price','Rough price','inputmode="decimal" placeholder="$"'):`<div class="shtwo">${inp('qty','Count','inputmode="decimal"')}${inp('unit','Unit','placeholder="each, pair, sheets"')}</div>${inp('low','Running low at or under','inputmode="decimal" placeholder="Leave blank to skip"')}`}
+    <div class="edlab">Group</div><div class="edchips">${c.groups.map(([k,n])=>`<button class="edchip${k===g?' on':''}" data-g="${k}">${n}</button>`).join('')}</div>
+    <label class="edf">Note<textarea data-f="note" rows="3">${esc(x.note)}</textarea></label>
+    ${g==='bought'?'':'<div class="edrow"><button class="edbtn ghost" data-mv="-1">Move up</button><button class="edbtn ghost" data-mv="1">Move down</button></div>'}
+    <div class="edrow" style="margin-top:22px"><button class="edbtn" data-save>Save</button><button class="edbtn ghost" data-x>Cancel</button><button class="edbtn ghost del" data-del>Delete</button></div>`;
+  document.body.appendChild(el);
+  const v=k=>el.querySelector(`[data-f="${k}"]`).value.trim(), $=s=>el.querySelector(s);
+  el.querySelectorAll('[data-x]').forEach(b=>b.onclick=shClose);
+  el.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{ g=b.dataset.g; el.querySelectorAll('[data-g]').forEach(z=>z.classList.toggle('on',z===b)); });
+  el.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{ const d=+b.dataset.mv, r=shIn(t,x[c.key]), i=r.findIndex(y=>y.id===x.id), j=i+d;
+    if(i<0||j<0||j>=r.length){ alertMsg(d<0?'Already at the top.':'Already at the bottom.'); return; }
+    [r[i],r[j]]=[r[j],r[i]]; r.forEach((y,n)=>{ if(y.order!==n) shWrite(shRef(t,y.id).update({order:n})); }); alertMsg(d<0?'Moved up.':'Moved down.'); });
+  $('[data-save]').onclick=()=>{ if(!v('name')){ $('[data-f="name"]').focus(); return; }
+    const p={name:v('name'),model:v('model'),note:v('note')};
+    if(g!==x[c.key]){ p[c.key]=g; p.order=shEnd(t,g); if(t==='shopping'){ p.boughtOn=g==='bought'?localDay():''; if(g==='bought') p.was=x.group; } }
+    if(t==='shopping') p.price=shNum(v('price'));
+    else { p.unit=v('unit')||'each'; p.low=shNum(v('low')); if(v('qty')!==String(x.qty??'')){ p.qty=shNum(v('qty')); p.approx=false; } }   // an untouched count is left alone
+    shWrite(shRef(t,x.id).update(p)); shClose(); };
+  $('[data-del]').onclick=e=>{ const b=e.currentTarget; if(!arm){ arm=true; b.classList.add('arm'); b.textContent='Tap again to delete'; setTimeout(()=>{ arm=false; b.classList.remove('arm'); b.textContent='Delete'; },3000); return; }
+    const {id,...old}=(shData[t]||[]).find(y=>y.id===x.id)||x; shWrite(shRef(t,id).delete()); shClose(); shToast('Deleted '+x.name+'.',()=>shWrite(shRef(t,id).set(old))); };
+}

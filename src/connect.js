@@ -1,7 +1,7 @@
 /* ---- connect to Firebase (sign-in + database) ---- */
 const OWNER='davewshmt@gmail.com';
 const CFG={apiKey:"AIzaSyDGO1eewjeao061-Q_XmP711mF4sUoCriU",authDomain:"dsf-app-6a8f1.firebaseapp.com",projectId:"dsf-app-6a8f1",storageBucket:"dsf-app-6a8f1.firebasestorage.app",messagingSenderId:"784692220721",appId:"1:784692220721:web:99d8b4542b8236dfe55610"};
-var FS=null, AUTH=null, unsubJobs=null;
+var FS=null, AUTH=null, unsubJobs=null, acctNote='';
 function saveFile(name,data,type){
   const url=URL.createObjectURL(new Blob([data],{type:type||'application/octet-stream'}));
   const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
@@ -19,12 +19,12 @@ function adapt(fs){
 }
 function acctBar(){
   if(!AUTH||!AUTH.currentUser) return '';
-  return `<button class="sawbtn" id="newJob" style="margin-top:18px">+ New job</button><button class="sawbtn ghostbtn" id="msBtn">Field measure (beta)</button><div class="acct"><button id="impBtn">Import jobs file</button><button id="expBtn">Back up jobs</button><button id="outBtn">Sign out</button></div><div class="acctmsg" id="acctmsg"></div>
+  return `<button class="sawbtn" id="newJob" style="margin-top:18px">+ New job</button><button class="sawbtn ghostbtn" id="msBtn">Field measure (beta)</button><div class="acct"><button id="expBtn">Back up jobs</button><button id="impBtn">Import jobs file</button><button id="outBtn">Sign out</button></div><div class="acctmsg" id="acctmsg">${esc(acctNote)}</div>
     <input type="file" id="impFile" accept=".json,application/json" hidden>`;
 }
 function bindAcct(){
   { const mb=document.getElementById('msBtn'); if(mb) mb.onclick=openMeasure; }
-  const $i=id=>document.getElementById(id), say=t=>{ const m=$i('acctmsg'); if(m) m.textContent=t; };
+  const $i=id=>document.getElementById(id), say=t=>{ acctNote=t; const m=$i('acctmsg'); if(m) m.textContent=t; };
   if($i('signinBtn')) $i('signinBtn').onclick=async()=>{
     const p=new firebase.auth.GoogleAuthProvider(); say('');
     try{ await AUTH.signInWithPopup(p); }
@@ -35,22 +35,46 @@ function bindAcct(){
   if($i('newJob')) $i('newJob').onclick=openNewJob;
   if($i('impBtn')) $i('impBtn').onclick=()=>$i('impFile').click();
   if($i('impFile')) $i('impFile').onchange=async ev=>{
-    const f=ev.target.files[0]; if(!f) return; say('Importing…');
+    const f=ev.target.files[0]; ev.target.value=''; if(!f) return; say('Checking the file…');
+    let d,jobs,lists; const bad=e=>"That file didn't import ("+((e&&(e.code||e.message))||'unknown')+"). Send Claude a screenshot.";
     try{
-      const d=JSON.parse(await f.text()), jobs=d.jobs||(d.cabs?[d]:[]);
-      if(!jobs.length) throw 0;
-      for(const j of jobs){ if(!j.id||!Array.isArray(j.cabs)) throw new Error('not a jobs file'); await FS.doc('jobs/'+j.id).set(packJob(j)); }
+      d=JSON.parse(await f.text()); jobs=d.jobs||(d.cabs?[d]:[]); lists=Object.keys(SHOP).filter(t=>Array.isArray(d[t])&&d[t].length);
+      const okId=x=>x&&typeof x.id==='string'&&x.id&&!x.id.includes('/');
+      if((!jobs.length&&!lists.length) || jobs.some(j=>!okId(j)||!Array.isArray(j.cabs)) || lists.some(t=>d[t].some(x=>!okId(x)||!x.name))) throw new Error('not a jobs file');
+    }catch(e){ say(bad(e)+' Nothing was changed.'); return; }
+    // Back up first. If that can't be done, nothing gets imported.
+    let now, backed=''; say('Backing up first…');
+    try{ now=await readAll({source:'server'}); if(now.jobs.length||Object.keys(SHOP).some(t=>now[t].length)){ saveBackup(now,' before import'); backed='Backup sent to your Downloads. '; } }
+    catch(e){ say("Couldn't back up first, so nothing was imported. Check the Wi-Fi and try again."); return; }
+    say(backed+'Importing…');
+    try{
+      const did=[];
+      for(const j of jobs) await FS.doc('jobs/'+j.id).set(packJob(j));
       for(const [id,marks] of Object.entries(d.checks||{})) await FS.doc('checks/'+id).set({marks},{merge:true});
-      say('Imported '+jobs.map(j=>j.name||j.id).join(', ')+'.');
-    }catch(e){ say("That file didn't import ("+((e&&(e.code||e.message))||'unknown')+"). Send Claude a screenshot."); }
-    ev.target.value='';
+      if(jobs.length) did.push(jobs.map(j=>j.name||j.id).join(', '));
+      for(const t of lists){ // a starter file only adds, so importing it twice can't reset the counts
+        const have=new Set(now[t].map(x=>x.id)), add=d[t].filter(x=>!(d.addOnly&&have.has(x.id)));
+        await Promise.all(add.map(x=>FS.doc(t+'/'+x.id).set(shClean(t,x))));
+        did.push(add.length+' '+t+' items'+(add.length<d[t].length?' ('+(d[t].length-add.length)+' already there, left alone)':''));
+      }
+      say(backed+'Imported '+did.join(', ')+'.');
+    }catch(e){ say(backed+bad(e)); }
   };
   if($i('expBtn')) $i('expBtn').onclick=async()=>{
-    try{ const js=await FS.collection('jobs').get(), cs=await FS.collection('checks').get();
-      const out={jobs:js.docs.map(d=>unpackJob(d.id,d.data())), checks:Object.fromEntries(cs.docs.map(d=>[d.id,d.data().marks||{}]))};
-      saveFile('DSF jobs backup '+new Date().toISOString().slice(0,10)+'.json', JSON.stringify(out,null,1), 'application/json'); say('Backup saved to your Downloads.');
-    }catch(e){ say("Couldn't make the backup — try again."); }
+    try{ saveBackup(await readAll(),''); say('Backup saved to your Downloads.'); }
+    catch(e){ say("Couldn't make the backup — try again."); }
   };
+}
+/* Everything in the app: jobs, checkmarks, inventory and shopping. The file goes back in through Import jobs file. */
+async function readAll(opt){
+  const [js,cs,...ls]=await Promise.all(['jobs','checks',...Object.keys(SHOP)].map(c=>FS.collection(c).get(opt).catch(e=>{ if(SHOP[c]&&e&&e.code==='permission-denied') return {docs:[]}; throw e; })));
+  const out={jobs:js.docs.map(d=>unpackJob(d.id,d.data())), checks:Object.fromEntries(cs.docs.map(d=>[d.id,d.data().marks||{}]))};
+  Object.keys(SHOP).forEach((t,i)=>out[t]=ls[i].docs.map(d=>({...d.data(),id:d.id})));
+  return out;
+}
+function saveBackup(out,tag){
+  const d=new Date(), p=n=>String(n).padStart(2,'0');
+  saveFile('DSF jobs backup'+tag+' '+localDay()+' '+p(d.getHours())+p(d.getMinutes())+'.json', JSON.stringify(out,null,1), 'application/json');
 }
 function listenJobs(){
   const timer=setTimeout(()=>{ if(!JOB){ dbState='slow'; route(true); } },10000);
@@ -71,11 +95,11 @@ function listenJobs(){
   FS.enablePersistence({synchronizeTabs:true}).catch(()=>{});
   AUTH.getRedirectResult().catch(()=>{});
   AUTH.onAuthStateChanged(u=>{
-    if(unsubJobs){ unsubJobs(); unsubJobs=null; } if(unsubChk){ unsubChk(); unsubChk=null; }
+    if(unsubJobs){ unsubJobs(); unsubJobs=null; } if(unsubChk){ unsubChk(); unsubChk=null; } stopShop(); acctNote='';
     if(!u){ db=null; JOB=null; JOBS=[]; dbState='signin'; location.hash='home'; route(true); return; }
     if((u.email||'').toLowerCase()!==OWNER){ db=null; JOB=null; dbState='wrong'; route(true); return; }
-    db=adapt(FS); dbState='loading'; route(true); listenJobs();
+    db=adapt(FS); dbState='loading'; route(true); listenJobs(); listenShop();
   });
 })();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
-addEventListener('hashchange',()=>{ ED=null; AD=null; NJ=null; WL=null; });
+addEventListener('hashchange',()=>{ ED=null; AD=null; NJ=null; WL=null; acctNote=''; shClose(); });

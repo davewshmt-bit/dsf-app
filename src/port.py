@@ -53,8 +53,23 @@ rep('''    let dl=null; try{ dl=window.claude? await window.claude.use('download
     catch(e){ msg.textContent="Couldn't save the file — try again."; }''')
 
 exec(open('hooks.py').read())
+# shop lists (12/24/2026): Inventory + Shopping behind one Home tile
+rep('</style>',open('shop.css').read()+'</style>')
+rep("""'Price','Quote + ballpark')}""","""'Price','Quote + ballpark')}
+      ${shopTile()}""")
+rep("""bindAcct(); bindStages(); bindChips();""","""bindAcct(); bindStages(); bindChips(); bindShopTile();""")
+rep("""':acctBar()}`;
+    bindAcct(); return;""","""':(dbState==='empty'?`<div class="tiles">${shopTile()}</div>`:'')+acctBar()}`;
+    bindAcct(); bindShopTile(); return;""")
+rep("""layout:[layouts,'Build',null]};""","""layout:[layouts,'Build',null],
+  inventory:[inventory,'Shop',LISTTABS],shopping:[shopping,'Shop',LISTTABS]};""")
+rep("const VIEWS={","const LISTTABS=[['inventory','Inventory'],['shopping','Shopping']];\nconst VIEWS={")
+rep("price:'office'};","price:'office',inventory:'shop',shopping:'shop'};")
+rep("if(!JOB && v!=='home') v='home';","if(!JOB && v!=='home' && !(db && GROUP[v]==='shop')) v='home';")
+rep("v==='home'||!JOB?'':JOB.name;","v==='home'||GROUP[v]==='shop'||!JOB?'':JOB.name;")
+
 # connect block -> firebase
 i=s.index('/* ---- connect to the database ---- */'); j=s.index('})();',i)+len('})();')
-s=s[:i]+open('editor.js').read()+'\n'+open('saw.js').read()+'\n'+open('newjob.js').read()+'\n'+open('layout.js').read()+'\n'+open('sketch.js').read()+'\n'+open('measure.js').read()+'\n'+open('connect.js').read()+s[j:]
+s=s[:i]+open('editor.js').read()+'\n'+open('saw.js').read()+'\n'+open('newjob.js').read()+'\n'+open('layout.js').read()+'\n'+open('sketch.js').read()+'\n'+open('measure.js').read()+'\n'+open('shop.js').read()+'\n'+open('connect.js').read()+s[j:]
 open('index.html','w').write(s)
 print('ok',len(s))

@@ -145,6 +145,29 @@ body{font-family:Manrope,system-ui,sans-serif;font-weight:500;-webkit-font-smoot
 .sawbar button:disabled{opacity:.35}
 .sawopts{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;margin-top:10px;font:600 14px Manrope,system-ui,sans-serif;color:#a8927a}
 .sawopts input{width:20px;height:20px;vertical-align:-4px;margin-right:6px;accent-color:#e3a453}
+/* Shop lists: Inventory + Shopping */
+.tile.wide{grid-column:1/-1;flex-direction:row;align-items:center;gap:16px;min-height:78px}.tile.wide div{display:flex;flex-direction:column}.tile.wide span{margin-top:0}
+.shadd{display:flex;gap:8px;margin:12px 0 8px}.shadd .edin{background:var(--card)}.shfind{display:block;width:100%;background:var(--card)}
+.shgo{min-height:44px;padding:8px 20px;border:0;border-radius:12px;background:var(--shc);color:#fff;font:700 16px Manrope,system-ui,sans-serif}
+.shbuy{--shc:#7a3f26;--sht:light-dark(#7a3f26,#e6a184)}.shinv{--shc:#5d6b3a;--sht:light-dark(#5d6b3a,#b9cc8c)}
+.shsec .banner{background:var(--shc);margin:22px 0 8px}.shsec .banner span:last-child{font-size:14px;text-align:right}
+.shit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px 12px 6px 16px;margin:8px 0;box-shadow:var(--shadow)}
+.shopen{display:block;width:100%;min-height:44px;border:0;background:none;text-align:left;padding:8px 0}
+.shopen b{display:block;font-weight:700;font-size:16px;line-height:1.3}.shopen span{display:block;font-size:14px;color:var(--mut);line-height:1.35;margin-top:2px}
+.shopen .shlow{color:var(--warn);font-weight:700}
+.shright{display:flex;align-items:center;gap:10px}.shright .num{font-size:21px;white-space:nowrap}
+.shtick{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:none;color:transparent;font-size:20px;flex:none;padding:0}
+.shit.got{background:var(--done)}.shit.got .shopen b{color:var(--doneInk);text-decoration:line-through}.shit.got .shtick{background:var(--doneInk);border-color:var(--doneInk);color:var(--card)}
+.shcopy{grid-column:1/-1;justify-self:start;max-width:100%;min-height:44px;margin-bottom:6px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font:700 14px Manrope,system-ui,sans-serif;overflow-wrap:anywhere;text-align:left}
+.shcopy i{font-style:normal;color:var(--sht);margin-left:8px}
+.shstep{display:grid;grid-template-columns:44px minmax(50px,auto) 44px;align-items:center;gap:4px;text-align:center}
+.shstep button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--sht);font-size:24px;font-weight:700;padding:0}
+.shstep b{display:block;font-size:25px;line-height:1}.shstep small{font-size:12px;color:var(--mut)}
+.toast.shund{display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 28px);padding:4px 6px 4px 18px;min-height:52px;z-index:160}.shund button{min-height:44px;padding:0 14px;border:0;background:none;color:#e3a453;font-weight:800}
+#she{position:fixed;inset:0;z-index:95;background:var(--bg);color:var(--ink);overflow-y:auto;padding:max(10px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom))}
+#she>*{max-width:620px;margin-left:auto;margin-right:auto}#she .sawx{border-color:var(--line);color:var(--ink)}#she .edf input,#she .edf textarea{background:var(--card)}
+#she .edf textarea{display:block;width:100%;margin-top:6px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);color:var(--ink);font:600 16px Manrope,system-ui,sans-serif}
+.shtwo{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
 </style>
 </head>
 <body>
@@ -707,8 +730,8 @@ function home(){
       : dbState==='empty' ? 'No jobs saved yet. Import the jobs file Claude gave you.' : 'Opening your jobs…';
     main.innerHTML=`<section class="hero"><div class="hello"><h2>${hi}, David.</h2><p>${esc(msg)}</p>
       ${dbState==='signin'?'<button class="signin" id="signinBtn">Sign in with Google</button>':''}</div></section>
-      ${dbState==='signin'?'<div class="acctmsg" id="acctmsg"></div>':acctBar()}`;
-    bindAcct(); return;
+      ${dbState==='signin'?'<div class="acctmsg" id="acctmsg"></div>':(dbState==='empty'?`<div class="tiles">${shopTile()}</div>`:'')+acctBar()}`;
+    bindAcct(); bindShopTile(); return;
   }
   const rl=[...new Set(JOB.cabs.map(c=>c.room))], rooms=rl.length<=2? rl.join(' + ').toLowerCase()+' · ' : '';
   const pr=progress().map(([t,d,n])=>`<div class="prow"><span>${t}</span><div class="meter"><i style="width:${n?Math.round(d/n*100):0}%"></i></div><span class="num">${d}/${n}</span></div>`).join('');
@@ -725,8 +748,9 @@ function home(){
       ${T('plan','<path d="M3 3h18v18H3zM3 10h7v11M14 21v-7h7"/>','Floor plan','Where it all goes')}
       ${T('mm','<path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h2M8 17h2"/>','Mid Michigan','Order file')}
       ${T('price','<path d="M12 3v18M17 7H9.5a2.5 2.5 0 0 0 0 5h5a2.5 2.5 0 0 1 0 5H7"/>','Price','Quote + ballpark')}
+      ${shopTile()}
     </div>`;
-  main.insertAdjacentHTML('beforeend', acctBar()+doneBlock()); bindAcct(); bindStages(); bindChips();
+  main.insertAdjacentHTML('beforeend', acctBar()+doneBlock()); bindAcct(); bindStages(); bindChips(); bindShopTile();
   main.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>location.hash=b.dataset.go);
   main.querySelectorAll('[data-job]').forEach(b=>b.onclick=()=>{ const j=JOBS.find(x=>x.id===b.dataset.job); if(j){ openJob(j); home(); } });
 }
@@ -1035,17 +1059,19 @@ function sheets(){
 const OFFTABS=[['office','Cabinet list'],['mm','Mid Michigan'],['price','Price']];
 const SHOPTABS=[['plan','Floor plan'],['frames','Face frames'],['layout','Frame layout'],['sheets','Sheet goods']];
 const CUTTABS=[['frames','Face frames'],['sheets','Sheet goods']];
+const LISTTABS=[['inventory','Inventory'],['shopping','Shopping']];
 const VIEWS={home:[home,'David Schmidt Furniture',null],office:[office,'Office',OFFTABS],mm:[mmView,'Office',OFFTABS],price:[priceView,'Office',OFFTABS],
-  plan:[planView,'Floor plan',null],frames:[frames,'Cut list',CUTTABS],sheets:[sheets,'Cut list',CUTTABS],layout:[layouts,'Build',null]};
-const GROUP={home:'home',plan:'plan',frames:'cut',sheets:'cut',layout:'build',office:'office',mm:'office',price:'office'};
+  plan:[planView,'Floor plan',null],frames:[frames,'Cut list',CUTTABS],sheets:[sheets,'Cut list',CUTTABS],layout:[layouts,'Build',null],
+  inventory:[inventory,'Shop',LISTTABS],shopping:[shopping,'Shop',LISTTABS]};
+const GROUP={home:'home',plan:'plan',frames:'cut',sheets:'cut',layout:'build',office:'office',mm:'office',price:'office',inventory:'shop',shopping:'shop'};
 const GSTART={home:'home',plan:'plan',cut:'frames',build:'layout',office:'office'};
 document.querySelectorAll('#bnav button').forEach(b=>b.onclick=()=>{ const g=b.dataset.g, cur=curView(); location.hash = GROUP[cur]===g ? GSTART[g] : (lsGet('dsf-last-'+g,null)||GSTART[g]); });
 const curView=()=>VIEWS[location.hash.slice(1)]?location.hash.slice(1):'home';
 function route(keep){
-  let v=curView(); if(!JOB && v!=='home') v='home';
+  let v=curView(); if(!JOB && v!=='home' && !(db && GROUP[v]==='shop')) v='home';
   const [fn,ttl,tabs]=VIEWS[v];
   document.getElementById('ttl').textContent=ttl;
-  document.getElementById('jobName').textContent= v==='home'||!JOB?'':JOB.name;
+  document.getElementById('jobName').textContent= v==='home'||GROUP[v]==='shop'||!JOB?'':JOB.name;
   document.getElementById('homeBtn').hidden= v==='home';
   document.getElementById('mark').style.display= v==='home'?'':'none';
   document.body.classList.toggle('onhome', v==='home');
@@ -1936,10 +1962,128 @@ function msSend(el){
   el.querySelector('#mCopy').onclick=async e=>{ const b=e.currentTarget; try{ await navigator.clipboard.writeText(t); done(b); }catch(_){ const ta=el.querySelector('.msend'); ta.removeAttribute('readonly'); ta.select(); document.execCommand('copy'); ta.setAttribute('readonly',''); done(b); } };
 }
 
+/* ===== Shop lists: Inventory + Shopping (inventory/<id>, shopping/<id>). The items live in Firestore only, never in this public repo. ===== */
+var SHOP={
+  shopping:{key:'group', cls:'shbuy', first:'next', add:'Add something to buy', groups:[['next','Buy next'],['saving','Saving for'],['hold','On hold or undecided'],['someday','Someday'],['bought','Bought']]},
+  inventory:{key:'cat', cls:'shinv', first:'other', add:'Add something in stock', groups:[['slides','Drawer slides'],['hinges','Hinges and plates'],['level','Levelers'],['sheets','Sheet goods'],['other','Other']]}
+};
+var shData={shopping:null,inventory:null}, shErr={}, shTxt={shopping:{},inventory:{}}, shUnsub=[], shToastT=null;
+var shNum=v=>{ const s=String(v??'').replace(/[^0-9.]/g,''); return s===''||isNaN(+s)?null:+s; };
+var shIsN=v=>typeof v==='number'&&isFinite(v);
+var shMoney=n=>'$'+n.toLocaleString('en-US',{maximumFractionDigits:2});
+var localDay=()=>{ const d=new Date(), p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); };
+var shDay=s=>{ const m=/^(\d+)-(\d+)-(\d+)$/.exec(s||''); return m?`${+m[2]}/${+m[3]}/${m[1]}`:''; };
+var shRef=(t,id)=>FS.doc(t+'/'+id);
+var shIn=(t,g)=>(shData[t]||[]).filter(x=>x[SHOP[t].key]===g).sort((a,b)=>g==='bought'?String(b.boughtOn||'').localeCompare(a.boughtOn||''):(a.order??0)-(b.order??0));
+var shEnd=(t,g)=>Math.max(-1,...shIn(t,g).map(x=>x.order??0))+1;
+/* Only known fields go in, and a stray group lands somewhere visible. */
+function shClean(t,x){
+  const c=SHOP[t], s=k=>String(x[k]??'').trim(), o={name:s('name'),model:s('model'),note:s('note'),order:shIsN(x.order)?x.order:0};
+  o[c.key]=c.groups.some(g=>g[0]===x[c.key])?x[c.key]:c.first;
+  if(t==='shopping'){ o.price=shIsN(x.price)?x.price:null; o.boughtOn=s('boughtOn'); o.was=s('was'); }
+  else { o.qty=shIsN(x.qty)?x.qty:null; o.unit=s('unit')||'each'; o.low=shIsN(x.low)?x.low:null; o.approx=!!x.approx; }
+  return o;
+}
+/* Writes show on screen right away and sync when there's Wi-Fi, so nothing here waits on the network. */
+function shWrite(p){ p.catch(()=>alertMsg("That didn't save. Try again.")); }
+function shToast(t,undo){
+  document.querySelectorAll('.shund').forEach(x=>x.remove()); clearTimeout(shToastT);
+  const m=document.createElement('div'); m.className='toast shund'; m.setAttribute('role','status'); m.innerHTML=`<span>${esc(t)}</span><button>Undo</button>`;
+  m.lastChild.onclick=()=>{ m.remove(); undo(); }; document.body.appendChild(m); shToastT=setTimeout(()=>m.remove(),6000);
+}
+function listenShop(){
+  stopShop();
+  shUnsub=Object.keys(SHOP).map(t=>FS.collection(t).onSnapshot(sn=>{
+    if(sn.metadata&&sn.metadata.fromCache&&!sn.docs.length&&!shData[t]) return;
+    shErr[t]=''; shData[t]=sn.docs.map(d=>({...d.data(),id:d.id})); if(curView()===t) shList(t);
+  }, ()=>{ shErr[t]="Couldn't open this list. Check the Wi-Fi and reopen the app. If it keeps doing it, tell Claude."; if(curView()===t) shList(t); }));
+}
+function stopShop(){ shUnsub.forEach(f=>f()); shUnsub=[]; shData={shopping:null,inventory:null}; shErr={}; shClose(); }
+function shopTile(){ return `<button class="tile wide" data-shop><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v13H3zM7 21v-9h10v9M7 15h10M7 18h10"/></svg><div><b>Shop</b><span>Inventory + Shopping</span></div></button>`; }
+function bindShopTile(){ const b=main.querySelector('[data-shop]'); if(b) b.onclick=()=>{ const v=lsGet('dsf-last-shop',null); location.hash=SHOP[v]?v:'inventory'; }; }
+
+function inventory(){ shopView('inventory'); }
+function shopping(){ shopView('shopping'); }
+function shopView(t){
+  const c=SHOP[t], tx=shTxt[t];
+  if(main.querySelector('#shL')?.dataset.t===t){ shList(t); return; }   // a sync must not wipe what's being typed
+  main.innerHTML=`<div class="${c.cls}"><form class="shadd" id="shAdd"><input class="edin" id="shNew" autocomplete="off" aria-label="${c.add}" placeholder="${c.add}" value="${esc(tx.add)}"><button class="shgo">Add</button></form>
+    <input class="edin shfind" id="shFind" type="search" autocomplete="off" aria-label="Search" placeholder="Search" value="${esc(tx.find)}">
+    <div id="shL" data-t="${t}"></div><button class="reset" id="shCopy">Copy both lists for Claude</button></div>`;
+  const q=i=>document.getElementById(i);
+  q('shNew').oninput=e=>tx.add=e.target.value;
+  q('shFind').oninput=e=>{ tx.find=e.target.value; shList(t); };
+  q('shAdd').onsubmit=e=>{ e.preventDefault(); const name=q('shNew').value.trim(); if(!name) return;
+    if(!shData[t]){ alertMsg('Still loading. Try again in a second.'); return; }
+    const id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    shWrite(shRef(t,id).set(shClean(t,{name,[c.key]:c.first,order:shEnd(t,c.first),qty:1})));
+    q('shNew').value=tx.add=''; alertMsg(t==='shopping'?'Added to Buy next. Tap it for details.':'Added under Other. Tap it to set the count.'); };
+  q('shCopy').onclick=()=>shCopyText(shText(),'Copied. Paste it into Claude.');
+  shList(t);
+}
+function shCopyText(s,ok){ const no=()=>alertMsg("Couldn't copy on this device."); try{ navigator.clipboard.writeText(s).then(()=>alertMsg(ok),no); }catch(e){ no(); } }
+function shText(){
+  return ['inventory','shopping'].map(t=>(t==='inventory'?'INVENTORY':'SHOPPING')+(shData[t]?'':' (not loaded)')+'\n'+SHOP[t].groups.map(([g,n])=>{ const r=shIn(t,g); return r.length?n+':\n'+r.map(x=>'- '+[x.name,x.model,
+    t==='shopping'?(shIsN(x.price)?'about '+shMoney(x.price):''):(shIsN(x.qty)?(x.approx?'about ':'')+x.qty+' '+x.unit:'not counted'),x.boughtOn?'bought '+shDay(x.boughtOn):'',x.note].filter(Boolean).join(' | ')).join('\n'):''; }).filter(Boolean).join('\n')).join('\n\n');
+}
+function shRow(t,x){
+  const got=x.group==='bought'&&t==='shopping', low=t==='inventory'&&shIsN(x.low)&&shIsN(x.qty)&&x.qty<=x.low;
+  const right=t==='shopping'?`${shIsN(x.price)?`<span class="num">${shMoney(x.price)}</span>`:''}<button class="shtick" data-a="tick" aria-label="${got?'Put back on the list':'Mark bought'}: ${esc(x.name)}">✓</button>`
+    : shIsN(x.qty)?`<div class="shstep"><button data-a="less" aria-label="One less ${esc(x.name)}">−</button><div><b class="num">${x.qty.toLocaleString('en-US')}</b><small>${x.approx?'about, ':''}${esc(x.unit||'each')}</small></div><button data-a="more" aria-label="One more ${esc(x.name)}">+</button></div>`
+    : `<button class="edbtn ghost" data-a="open">Count it</button>`;
+  return `<div class="shit${got?' got':''}" data-i="${esc(x.id)}"><button class="shopen" data-a="open"><b>${esc(x.name)}</b>${low?'<span class="shlow">Running low</span>':''}${got&&x.boughtOn?`<span>Bought ${shDay(x.boughtOn)}</span>`:''}${x.note?`<span>${esc(x.note)}</span>`:''}</button><div class="shright">${right}</div>
+    ${x.model?`<button class="shcopy" data-a="copy">${esc(x.model)}<i>Copy</i></button>`:''}</div>`;
+}
+function shList(t){
+  const L=document.getElementById('shL'); if(!L||L.dataset.t!==t) return;
+  const rows=shData[t], q=(shTxt[t].find||'').trim().toLowerCase();
+  if(!rows){ L.innerHTML=`<div class="tip">${esc(shErr[t]||'Opening your list…')}</div>`; return; }
+  L.innerHTML=SHOP[t].groups.map(([g,n])=>{
+    const r=shIn(t,g).filter(x=>!q||[x.name,x.model,x.note].join(' ').toLowerCase().includes(q)); if(!r.length) return '';
+    let s=''; if(t==='shopping'&&g!=='bought'){ const p=r.filter(x=>shIsN(x.price)), m=r.length-p.length; s=[p.length?'About '+shMoney(p.reduce((a,x)=>a+x.price,0)):'',m?m+' with no price':''].filter(Boolean).join(' + '); }
+    return `<section class="shsec"><div class="banner"><span>${n}</span><span>${s}</span></div>${r.map(x=>shRow(t,x)).join('')}</section>`;
+  }).join('')||`<div class="tip">${q?'Nothing matches that search.':'Nothing here yet. Add something above, or import the lists file Claude gave you from Home.'}</div>`;
+  L.onclick=e=>{ const b=e.target.closest('[data-a]'); if(!b) return; const x=rows.find(y=>y.id===b.closest('[data-i]').dataset.i), a=b.dataset.a; if(!x) return;
+    if(a==='open') shEdit(t,x);
+    if(a==='copy') shCopyText(x.model,'Copied '+x.model);
+    if(a==='more'||a==='less'){ const d=a==='more'?1:-Math.min(1,x.qty); if(d) shWrite(shRef(t,x.id).update({qty:firebase.firestore.FieldValue.increment(d)})); }
+    if(a==='tick'){ const back=x.group==='bought', g=back?(x.was&&x.was!=='bought'?x.was:'next'):'bought', old={group:x.group,was:x.was||'',boughtOn:x.boughtOn||''};
+      shWrite(shRef(t,x.id).update(back?{group:g,boughtOn:''}:{group:g,was:x.group,boughtOn:localDay()}));
+      shToast(back?'Back on the list.':'Marked bought.',()=>shWrite(shRef(t,x.id).update(old))); }
+  };
+}
+function shClose(){ document.getElementById('she')?.remove(); }
+function shEdit(t,x){
+  shClose(); const c=SHOP[t]; let g=x[c.key], arm=false;
+  const el=document.createElement('div'); el.id='she'; el.className='ed '+c.cls; el.setAttribute('role','dialog'); el.setAttribute('aria-label','Edit item');
+  const inp=(k,l,extra)=>`<label class="edf">${l}<input data-f="${k}" autocomplete="off" value="${esc(x[k])}" ${extra||''}></label>`;
+  el.innerHTML=`<div class="mtop"><b>Edit item</b><button class="sawx" data-x aria-label="Close">✕</button></div>${inp('name','Name')}${inp('model','Model number')}
+    ${t==='shopping'?inp('price','Rough price','inputmode="decimal" placeholder="$"'):`<div class="shtwo">${inp('qty','Count','inputmode="decimal"')}${inp('unit','Unit','placeholder="each, pair, sheets"')}</div>${inp('low','Running low at or under','inputmode="decimal" placeholder="Leave blank to skip"')}`}
+    <div class="edlab">Group</div><div class="edchips">${c.groups.map(([k,n])=>`<button class="edchip${k===g?' on':''}" data-g="${k}">${n}</button>`).join('')}</div>
+    <label class="edf">Note<textarea data-f="note" rows="3">${esc(x.note)}</textarea></label>
+    ${g==='bought'?'':'<div class="edrow"><button class="edbtn ghost" data-mv="-1">Move up</button><button class="edbtn ghost" data-mv="1">Move down</button></div>'}
+    <div class="edrow" style="margin-top:22px"><button class="edbtn" data-save>Save</button><button class="edbtn ghost" data-x>Cancel</button><button class="edbtn ghost del" data-del>Delete</button></div>`;
+  document.body.appendChild(el);
+  const v=k=>el.querySelector(`[data-f="${k}"]`).value.trim(), $=s=>el.querySelector(s);
+  el.querySelectorAll('[data-x]').forEach(b=>b.onclick=shClose);
+  el.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{ g=b.dataset.g; el.querySelectorAll('[data-g]').forEach(z=>z.classList.toggle('on',z===b)); });
+  el.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{ const d=+b.dataset.mv, r=shIn(t,x[c.key]), i=r.findIndex(y=>y.id===x.id), j=i+d;
+    if(i<0||j<0||j>=r.length){ alertMsg(d<0?'Already at the top.':'Already at the bottom.'); return; }
+    [r[i],r[j]]=[r[j],r[i]]; r.forEach((y,n)=>{ if(y.order!==n) shWrite(shRef(t,y.id).update({order:n})); }); alertMsg(d<0?'Moved up.':'Moved down.'); });
+  $('[data-save]').onclick=()=>{ if(!v('name')){ $('[data-f="name"]').focus(); return; }
+    const p={name:v('name'),model:v('model'),note:v('note')};
+    if(g!==x[c.key]){ p[c.key]=g; p.order=shEnd(t,g); if(t==='shopping'){ p.boughtOn=g==='bought'?localDay():''; if(g==='bought') p.was=x.group; } }
+    if(t==='shopping') p.price=shNum(v('price'));
+    else { p.unit=v('unit')||'each'; p.low=shNum(v('low')); if(v('qty')!==String(x.qty??'')){ p.qty=shNum(v('qty')); p.approx=false; } }   // an untouched count is left alone
+    shWrite(shRef(t,x.id).update(p)); shClose(); };
+  $('[data-del]').onclick=e=>{ const b=e.currentTarget; if(!arm){ arm=true; b.classList.add('arm'); b.textContent='Tap again to delete'; setTimeout(()=>{ arm=false; b.classList.remove('arm'); b.textContent='Delete'; },3000); return; }
+    const {id,...old}=(shData[t]||[]).find(y=>y.id===x.id)||x; shWrite(shRef(t,id).delete()); shClose(); shToast('Deleted '+x.name+'.',()=>shWrite(shRef(t,id).set(old))); };
+}
+
 /* ---- connect to Firebase (sign-in + database) ---- */
 const OWNER='davewshmt@gmail.com';
 const CFG={apiKey:"AIzaSyDGO1eewjeao061-Q_XmP711mF4sUoCriU",authDomain:"dsf-app-6a8f1.firebaseapp.com",projectId:"dsf-app-6a8f1",storageBucket:"dsf-app-6a8f1.firebasestorage.app",messagingSenderId:"784692220721",appId:"1:784692220721:web:99d8b4542b8236dfe55610"};
-var FS=null, AUTH=null, unsubJobs=null;
+var FS=null, AUTH=null, unsubJobs=null, acctNote='';
 function saveFile(name,data,type){
   const url=URL.createObjectURL(new Blob([data],{type:type||'application/octet-stream'}));
   const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
@@ -1957,12 +2101,12 @@ function adapt(fs){
 }
 function acctBar(){
   if(!AUTH||!AUTH.currentUser) return '';
-  return `<button class="sawbtn" id="newJob" style="margin-top:18px">+ New job</button><button class="sawbtn ghostbtn" id="msBtn">Field measure (beta)</button><div class="acct"><button id="impBtn">Import jobs file</button><button id="expBtn">Back up jobs</button><button id="outBtn">Sign out</button></div><div class="acctmsg" id="acctmsg"></div>
+  return `<button class="sawbtn" id="newJob" style="margin-top:18px">+ New job</button><button class="sawbtn ghostbtn" id="msBtn">Field measure (beta)</button><div class="acct"><button id="expBtn">Back up jobs</button><button id="impBtn">Import jobs file</button><button id="outBtn">Sign out</button></div><div class="acctmsg" id="acctmsg">${esc(acctNote)}</div>
     <input type="file" id="impFile" accept=".json,application/json" hidden>`;
 }
 function bindAcct(){
   { const mb=document.getElementById('msBtn'); if(mb) mb.onclick=openMeasure; }
-  const $i=id=>document.getElementById(id), say=t=>{ const m=$i('acctmsg'); if(m) m.textContent=t; };
+  const $i=id=>document.getElementById(id), say=t=>{ acctNote=t; const m=$i('acctmsg'); if(m) m.textContent=t; };
   if($i('signinBtn')) $i('signinBtn').onclick=async()=>{
     const p=new firebase.auth.GoogleAuthProvider(); say('');
     try{ await AUTH.signInWithPopup(p); }
@@ -1973,22 +2117,46 @@ function bindAcct(){
   if($i('newJob')) $i('newJob').onclick=openNewJob;
   if($i('impBtn')) $i('impBtn').onclick=()=>$i('impFile').click();
   if($i('impFile')) $i('impFile').onchange=async ev=>{
-    const f=ev.target.files[0]; if(!f) return; say('Importing…');
+    const f=ev.target.files[0]; ev.target.value=''; if(!f) return; say('Checking the file…');
+    let d,jobs,lists; const bad=e=>"That file didn't import ("+((e&&(e.code||e.message))||'unknown')+"). Send Claude a screenshot.";
     try{
-      const d=JSON.parse(await f.text()), jobs=d.jobs||(d.cabs?[d]:[]);
-      if(!jobs.length) throw 0;
-      for(const j of jobs){ if(!j.id||!Array.isArray(j.cabs)) throw new Error('not a jobs file'); await FS.doc('jobs/'+j.id).set(packJob(j)); }
+      d=JSON.parse(await f.text()); jobs=d.jobs||(d.cabs?[d]:[]); lists=Object.keys(SHOP).filter(t=>Array.isArray(d[t])&&d[t].length);
+      const okId=x=>x&&typeof x.id==='string'&&x.id&&!x.id.includes('/');
+      if((!jobs.length&&!lists.length) || jobs.some(j=>!okId(j)||!Array.isArray(j.cabs)) || lists.some(t=>d[t].some(x=>!okId(x)||!x.name))) throw new Error('not a jobs file');
+    }catch(e){ say(bad(e)+' Nothing was changed.'); return; }
+    // Back up first. If that can't be done, nothing gets imported.
+    let now, backed=''; say('Backing up first…');
+    try{ now=await readAll({source:'server'}); if(now.jobs.length||Object.keys(SHOP).some(t=>now[t].length)){ saveBackup(now,' before import'); backed='Backup sent to your Downloads. '; } }
+    catch(e){ say("Couldn't back up first, so nothing was imported. Check the Wi-Fi and try again."); return; }
+    say(backed+'Importing…');
+    try{
+      const did=[];
+      for(const j of jobs) await FS.doc('jobs/'+j.id).set(packJob(j));
       for(const [id,marks] of Object.entries(d.checks||{})) await FS.doc('checks/'+id).set({marks},{merge:true});
-      say('Imported '+jobs.map(j=>j.name||j.id).join(', ')+'.');
-    }catch(e){ say("That file didn't import ("+((e&&(e.code||e.message))||'unknown')+"). Send Claude a screenshot."); }
-    ev.target.value='';
+      if(jobs.length) did.push(jobs.map(j=>j.name||j.id).join(', '));
+      for(const t of lists){ // a starter file only adds, so importing it twice can't reset the counts
+        const have=new Set(now[t].map(x=>x.id)), add=d[t].filter(x=>!(d.addOnly&&have.has(x.id)));
+        await Promise.all(add.map(x=>FS.doc(t+'/'+x.id).set(shClean(t,x))));
+        did.push(add.length+' '+t+' items'+(add.length<d[t].length?' ('+(d[t].length-add.length)+' already there, left alone)':''));
+      }
+      say(backed+'Imported '+did.join(', ')+'.');
+    }catch(e){ say(backed+bad(e)); }
   };
   if($i('expBtn')) $i('expBtn').onclick=async()=>{
-    try{ const js=await FS.collection('jobs').get(), cs=await FS.collection('checks').get();
-      const out={jobs:js.docs.map(d=>unpackJob(d.id,d.data())), checks:Object.fromEntries(cs.docs.map(d=>[d.id,d.data().marks||{}]))};
-      saveFile('DSF jobs backup '+new Date().toISOString().slice(0,10)+'.json', JSON.stringify(out,null,1), 'application/json'); say('Backup saved to your Downloads.');
-    }catch(e){ say("Couldn't make the backup — try again."); }
+    try{ saveBackup(await readAll(),''); say('Backup saved to your Downloads.'); }
+    catch(e){ say("Couldn't make the backup — try again."); }
   };
+}
+/* Everything in the app: jobs, checkmarks, inventory and shopping. The file goes back in through Import jobs file. */
+async function readAll(opt){
+  const [js,cs,...ls]=await Promise.all(['jobs','checks',...Object.keys(SHOP)].map(c=>FS.collection(c).get(opt).catch(e=>{ if(SHOP[c]&&e&&e.code==='permission-denied') return {docs:[]}; throw e; })));
+  const out={jobs:js.docs.map(d=>unpackJob(d.id,d.data())), checks:Object.fromEntries(cs.docs.map(d=>[d.id,d.data().marks||{}]))};
+  Object.keys(SHOP).forEach((t,i)=>out[t]=ls[i].docs.map(d=>({...d.data(),id:d.id})));
+  return out;
+}
+function saveBackup(out,tag){
+  const d=new Date(), p=n=>String(n).padStart(2,'0');
+  saveFile('DSF jobs backup'+tag+' '+localDay()+' '+p(d.getHours())+p(d.getMinutes())+'.json', JSON.stringify(out,null,1), 'application/json');
 }
 function listenJobs(){
   const timer=setTimeout(()=>{ if(!JOB){ dbState='slow'; route(true); } },10000);
@@ -2009,14 +2177,14 @@ function listenJobs(){
   FS.enablePersistence({synchronizeTabs:true}).catch(()=>{});
   AUTH.getRedirectResult().catch(()=>{});
   AUTH.onAuthStateChanged(u=>{
-    if(unsubJobs){ unsubJobs(); unsubJobs=null; } if(unsubChk){ unsubChk(); unsubChk=null; }
+    if(unsubJobs){ unsubJobs(); unsubJobs=null; } if(unsubChk){ unsubChk(); unsubChk=null; } stopShop(); acctNote='';
     if(!u){ db=null; JOB=null; JOBS=[]; dbState='signin'; location.hash='home'; route(true); return; }
     if((u.email||'').toLowerCase()!==OWNER){ db=null; JOB=null; dbState='wrong'; route(true); return; }
-    db=adapt(FS); dbState='loading'; route(true); listenJobs();
+    db=adapt(FS); dbState='loading'; route(true); listenJobs(); listenShop();
   });
 })();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
-addEventListener('hashchange',()=>{ ED=null; AD=null; NJ=null; WL=null; });
+addEventListener('hashchange',()=>{ ED=null; AD=null; NJ=null; WL=null; acctNote=''; shClose(); });
 
 }
 </script>
