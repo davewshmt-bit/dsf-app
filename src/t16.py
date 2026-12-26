@@ -52,8 +52,16 @@ async def main():
     # saw mode has its own Ask button with the cut in it
     await pg.click('#sawGoBtn'); await w(); await pg.click('#sawAsk'); await w(); c2=await pg.text_content('.askctx'); print('saw ctx:',c2); assert 'Saw mode' in c2
     await pg.screenshot(path=T+'/sawask.png'); await pg.click('#askc [data-x]'); await pg.click('#sawX'); await w()
+    # Hardware tab + two-row Office tabs
+    await pg.evaluate("location.hash='hardware'"); await w()
+    rows=await pg.eval_on_selector_all('.tabrow small','e=>e.map(x=>x.textContent)'); print('tab rows:',rows); assert rows[1]=='Shop (all jobs)'
+    big=await pg.eval_on_selector_all('.hwbig b','e=>e.map(x=>x.textContent)'); print('hw:',big, await pg.text_content('.hwcard >> nth=1'))
+    await pg.screenshot(path=T+'/hardware.png',full_page=True)
+    await pg.click('#hwCopy'); await w(); clip=await pg.evaluate('navigator.clipboard.readText()'); print(clip); assert 'need pulls or knobs' in clip and 'slides' not in clip
+    n=await pg.evaluate("hwCount({name:'x',cabs:[{kind:'base',D:24,stated:[36,31.25],frame:{cols:[{w:30,ops:[5,20],types:['false','pair']}]}},{kind:'upper',stated:[30,42],frame:{cols:[{w:27,ops:[40],types:['glasspair']}]}},{kind:'base',stated:[18,31.25],frame:{cols:[{w:15,ops:[5,10,10],types:['drawer','drawer','trash']}]}},{kind:'tall',stated:[24,84],frame:{cols:[{w:21,ops:[60],types:['pocket']}]}}]})")
+    print(n); assert n['drawers']==4 and n['doors']==4 and n['hinges']==8 and n['s21']==3 and n['bins']==1 and n['tips']==1
     await pg.emulate_media(color_scheme='dark'); await pg.click('#bnav [data-g=home]'); await w(); await pg.screenshot(path=T+'/home_dark.png',full_page=True)
-    for v in ['plan','frames','sheets','layout','office','mm','price','inventory','shopping','measure','settings']:
+    for v in ['hardware','plan','frames','sheets','layout','office','mm','price','inventory','shopping','measure','settings']:
       await pg.evaluate('v=>location.hash=v',v); await w(150); assert len(await pg.text_content('#main'))>20,v
     print('width',await pg.evaluate('document.documentElement.scrollWidth'),'errors',errs,T); assert not errs; await b.close()
 asyncio.run(main())

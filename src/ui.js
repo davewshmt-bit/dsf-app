@@ -46,7 +46,7 @@ function settingsView(){
 function askCtx(){
   const v=curView(), L=[], tabs=VIEWS[v][2], tab=tabs&&tabs.find(t=>t[0]===v);
   if(JOB&&!FREE.has(v)) L.push('Job: '+JOB.name+' ('+STAGES[stageOf(JOB)]+', '+plural(JOB.cabs.length,'cabinet')+')');
-  if(!SAW) L.push('Screen: '+VIEWS[v][1]+(tab&&tab[1]!==VIEWS[v][1]?' › '+tab[1]:''));
+  if(!SAW) L.push('Screen: '+(v==='home'?'Home':VIEWS[v][1])+(tab&&tab[1]!==VIEWS[v][1]?' › '+tab[1]:''));
   if(SAW&&SAW.steps[SAW.i]){ const s=SAW.steps[SAW.i]; L.push('Saw mode, '+s.sec+': '+s.big+(s.big2?' × '+s.big2:'')+(s.qty?' (× '+s.qty+')':'')+(s.sub?' — '+s.sub:'')); }
   else if(ED&&ED.c){ const c=ED.c; L.push('Editing cabinet '+c.id+' · '+c.name+' · '+frac(c.stated[0])+' W × '+frac(c.stated[1])+' H × '+frac(c.D)+' D'); }
   return L;
@@ -68,4 +68,58 @@ function askOpen(){
     window.open(cpLink(),'_blank','noopener'); el.remove();
     p.then(()=>alertMsg('Copied. Paste it into Claude.'),()=>alertMsg("Couldn't copy on this device."));
   };
+}
+
+/* Office tabs on two rows: the job's tabs (labeled with the job), then the shop-wide lists. */
+function tabsHtml(tabs,v){
+  const b=([k,t])=>`<button data-k="${k}" class="${k===v?'on':''}">${t}</button>`;
+  if(tabs!==OFFTABS) return (tabs||[]).map(b).join('');
+  const jt=OFFTABS.filter(t=>!FREE.has(t[0])), st=OFFTABS.filter(t=>FREE.has(t[0]));
+  return (JOB?`<div class="tabrow"><small>${esc(JOB.name)}</small><div class="tabbtns">${jt.map(b).join('')}</div></div>`:'')
+    +`<div class="tabrow"><small>Shop (all jobs)</small><div class="tabbtns">${st.map(b).join('')}</div></div>`;
+}
+
+/* Hardware per job. Pulls/knobs: every drawer front and door, false ones included (David puts hardware on those too).
+   Jed's pocket doors, appliance and open spaces get none. The customer copy is only those two counts. */
+const HW_DRAWER=new Set(['drawer','trash','tray','slab','pullout','false','falseslab']);
+function hwOpenings(c){
+  const out=[]; if(!c.frame) return out;
+  if(c.frame.rows){ (c.faces||[]).forEach(fc=>{ for(let n=0;n<(c.faceQty||1);n++) c.frame.rows.forEach((r,ri)=>r.cols.forEach((w,j)=>{ const t=fc.types&&fc.types[ri]&&fc.types[ri][j]; if(t) out.push({w,h:r.h,t}); })); }); }
+  else c.frame.cols.forEach(k=>(k.types||[]).forEach((t,j)=>out.push({w:k.w,h:k.ops[j],t})));
+  return out;
+}
+function hwCount(job){
+  const n={drawers:0,doors:0,hinges:0,s21:0,s18:0,m27:0,locks:0,mlocks:0,bins:0,feet:0,tips:0};
+  job.cabs.forEach(c=>{ if(c.kind==='stile'||c.kind==='endframe') return; const dep=c.boxDepth||21, hg=(w,h)=>h>48&&w>13?3:2;
+    hwOpenings(c).forEach(({t,w,h})=>{
+      if(HW_DRAWER.has(t)) n.drawers++;
+      if(t==='door'||t==='glass'||t==='falsedoor') n.doors++;
+      if(t==='pair'||t==='glasspair') n.doors+=2;
+      if(t==='door'||t==='glass') n.hinges+=hg(w,h);
+      if(t==='pair'||t==='glasspair') n.hinges+=2*hg(w/2,h);
+      if(t==='pullout'){ n.s21++; n.locks++; }
+      if(t==='drawer'||t==='trash'||t==='slab'){ if(dep===27){ n.m27++; n.mlocks++; } else { dep===18?n.s18++:n.s21++; n.locks++; } }
+      if(t==='trash') n.bins++;
+      if((t==='false'||t==='falseslab')&&!c.noTip&&c.frame.cols) n.tips++;
+    });
+    n.feet+=DSF.levelers(c);
+  });
+  return n;
+}
+const hwCustomer=(job,n)=>`${job.name}: ${plural(n.drawers,'drawer front')} and ${plural(n.doors,'door')} need pulls or knobs.`;
+function hardwareView(){
+  const n=hwCount(JOB), inset=((JOB.price&&JOB.price.style)||'inset')==='inset';
+  const row=(t,q)=>q?`<div class="hwrow"><span>${t}</span><b class="num">${q}</b></div>`:'';
+  main.innerHTML=`<div class="tip">Counted from the design. False fronts and false doors get hardware too.</div>
+    <div class="hwcard"><div class="room">PULLS AND KNOBS · CUSTOMER PICKS</div>
+      <div class="hwbig"><div><b class="num">${n.drawers}</b><span>Drawer fronts</span></div><div><b class="num">${n.doors}</b><span>Doors</span></div></div>
+      <button class="sawbtn" id="hwCopy">Copy for the customer</button></div>
+    <div class="hwcard"><div class="room">SHOP HARDWARE</div>
+      ${row(inset?'Inset hinges':'Overlay hinges',n.hinges)}${row(inset?'Inset plates':'Hinge plates',n.hinges)}
+      ${row('Tandem 21" slides (pair)',n.s21)}${row('Tandem 18" slides (pair)',n.s18)}${row('Tandem locking devices (pair)',n.locks)}
+      ${row('Movento 27" slides (pair)',n.m27)}${row('Movento locking devices (pair)',n.mlocks)}
+      ${row('Trash bins',n.bins)}${row('Smile levelers',n.feet)}${row('Toe kick clips',n.feet/2)}${row('Tip-out trays',n.tips)}
+      ${n.hinges||n.s21||n.s18||n.m27||n.feet?'':'<div class="tip">None in this job.</div>'}</div>
+    <div class="tip" style="margin-bottom:110px">Not counted: Jed's pocket door hardware, inserts and shelf pins.</div>`;
+  document.getElementById('hwCopy').onclick=()=>shCopyText(hwCustomer(JOB,n),'Copied. Paste it into your text to the customer.');
 }
