@@ -70,6 +70,7 @@ rep("v==='home'||!JOB?'':JOB.name;","v==='home'||GROUP[v]==='shop'||!JOB?'':JOB.
 
 # connect block -> firebase
 i=s.index('/* ---- connect to the database ---- */'); j=s.index('})();',i)+len('})();')
-s=s[:i]+open('editor.js').read()+'\n'+open('saw.js').read()+'\n'+open('newjob.js').read()+'\n'+open('layout.js').read()+'\n'+open('sketch.js').read()+'\n'+open('measure.js').read()+'\n'+open('shop.js').read()+'\n'+open('connect.js').read()+s[j:]
+s=s[:i]+open('editor.js').read()+'\n'+open('saw.js').read()+'\n'+open('newjob.js').read()+'\n'+open('layout.js').read()+'\n'+open('sketch.js').read()+'\n'+open('measure.js').read()+'\n'+open('shop.js').read()+'\n'+open('ui.js').read()+'\n'+open('connect.js').read()+s[j:]
+exec(open('ui.py').read())
 open('index.html','w').write(s)
 print('ok',len(s))

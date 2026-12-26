@@ -16,7 +16,7 @@ async def main():
     await pg.route('**/*', lambda r: r.abort() if not r.request.url.startswith(('file:','blob:')) else r.continue_())
     await pg.add_init_script(path='mock.js'); w=lambda n=250: pg.wait_for_timeout(n)
     data=lambda e: pg.evaluate('()=>window.__data.'+e); msg=lambda: pg.text_content('#acctmsg')
-    async def imp(x): await pg.set_input_files('#impFile',x); await w(400); return await msg()
+    async def imp(x): await pg.evaluate("location.hash='settings'"); await w(); await pg.set_input_files('#impFile',x); await w(400); return await msg()
     await pg.goto(U); await w(); await pg.click('#signinBtn'); await w()
     print('first import, empty app:',await imp(jobs),'| downloads',len(dl)); assert len(dl)==0
     print('buttons:',await pg.eval_on_selector_all('.acct button','e=>e.map(x=>x.textContent)'), 'shop tiles',await pg.locator('[data-shop]').count())
@@ -25,7 +25,7 @@ async def main():
     print('lists:',await imp(lists)); assert len(dl)==1
     bk=json.load(open(await dl[0].path())); print(dl[0].suggested_filename,{k:len(v) for k,v in bk.items()}); assert bk['jobs'][0]['id']=='test' and bk['shopping']==[]
     await pg.screenshot(path=T+'/home.png',full_page=True)
-    await pg.click('[data-shop]'); await w(500); assert (await pg.evaluate('location.hash'))=='#inventory'
+    await pg.evaluate("location.hash='inventory'"); await w(500); assert (await pg.evaluate('location.hash'))=='#inventory'
     await pg.screenshot(path=T+'/inv0.png')
     for _ in range(3): await pg.click('[data-a=less]')
     await w(); assert await data('inventory.s.qty')==0
@@ -34,7 +34,7 @@ async def main():
     await pg.click('.shopen >> nth=0'); await w(); await pg.fill('[data-f=low]','6'); await pg.click('[data-save]'); await w()
     assert await pg.locator('.shlow').count()==1 and await data('inventory.s.qty')==5
     print('again:',end=' '); await pg.click('#bnav [data-g=home]'); await w(); print(await imp(lists)); assert await data('inventory.s.qty')==5
-    await pg.click('[data-shop]'); await w(); await pg.click('#tabs [data-k=shopping]'); await w(400)
+    await pg.evaluate("location.hash='inventory'"); await w(); await pg.click('#tabs [data-k=shopping]'); await w(400)
     await pg.fill('#shNew','half typed'); await pg.evaluate("firebase.firestore().doc('jobs/test').update({order:3})"); await w(); assert await pg.input_value('#shNew')=='half typed'
     await pg.click('.shgo'); await w(); assert any(x['name']=='half typed' for x in (await data('shopping')).values())
     await pg.click('[data-i=a] [data-a=tick]'); await w(); assert await data('shopping.a.group')=='bought'
@@ -45,7 +45,7 @@ async def main():
     await pg.click('.shund button'); await w(); assert await data('shopping.a.name')=='Test blade <b>'
     await pg.fill('#shFind','saw'); await w(); assert await pg.locator('.shit').count()==1; await pg.fill('#shFind','')
     print(await pg.evaluate('document.documentElement.scrollWidth')); 
-    await pg.click('#bnav [data-g=home]'); await w(); await pg.click('#expBtn'); await w(400); bk=json.load(open(await dl[-1].path())); print('manual:',await msg(),{k:len(v) for k,v in bk.items()}); assert len(bk['inventory'])==2
+    await pg.evaluate("location.hash='settings'"); await w(); await pg.click('#expBtn'); await w(400); bk=json.load(open(await dl[-1].path())); print('manual:',await msg(),{k:len(v) for k,v in bk.items()}); assert len(bk['inventory'])==2
     full=await dl[-1].path(); import shutil; shutil.copy(full,T+'/full.json'); await pg.evaluate("window.__data.inventory={}"); print('restore:',await imp(T+'/full.json')); assert await data('inventory.s.qty')==5
     for v in ['plan','frames','sheets','layout','office','mm','price']:
       await pg.evaluate('v=>location.hash=v',v); await w(120); assert len(await pg.text_content('#main'))>20,v

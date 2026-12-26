@@ -11,8 +11,8 @@ async def main():
     await pg.add_init_script(path='mock.js')
     await pg.goto(U); await pg.wait_for_timeout(300); await pg.click('#signinBtn'); await pg.wait_for_timeout(200)
     await pg.set_input_files('#impFile','/tmp/test-jobs.json'); await pg.wait_for_timeout(500)
-    await pg.click('#msBtn'); await pg.wait_for_timeout(200)
-    await pg.click('#mNewJob'); await pg.fill('#mJobName','Basement'); await pg.click('#mJobGo'); await pg.wait_for_timeout(300)
+    await pg.evaluate("location.hash='measure'"); await pg.wait_for_timeout(300); await pg.click('#msGo'); await pg.wait_for_timeout(200)
+    await pg.fill('#mJobName','Basement'); await pg.click('#mJobGo'); await pg.wait_for_timeout(300)
     print('job:',await pg.text_content('.mjob b'))
     await pg.fill('#mRoomName','Big room'); await pg.click('#mAddRoom'); await pg.wait_for_timeout(300)
     box=await pg.locator('#skC').bounding_box(); F=box['width']/20
