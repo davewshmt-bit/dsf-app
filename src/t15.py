@@ -51,6 +51,20 @@ async def main():
     # round trip: pasting the app's own copy text adds nothing
     txt=await pg.evaluate('shText()'); await pg.click('#shPaste'); await w(); await pg.fill('#shPt',txt); await w()
     assert await pg.is_disabled('#shPgo') and 'Nothing new' in await pg.text_content('#shPv'); await pg.click('#she [data-x]')
+    # quantity: paste with qty, total shown, edit, round trip
+    await pg.click('#shPaste'); await w(); await pg.fill('#shPt','- Test Mount | TM 1 | qty 3 | about $100 each | Bolt one first.'); await w()
+    assert 'qty 3' in await pg.text_content('#shPv'); await pg.click('#shPgo'); await w()
+    tm=await find('shopping','Test Mount'); print(tm); assert tm['qty']==3 and tm['price']==100 and tm['model']=='TM 1' and tm['note']=='Bolt one first.'
+    assert '$300' in await pg.text_content('[data-i="'+tm['id']+'"]') if 'id' in tm else True
+    row=pg.locator('.shit',has_text='Test Mount'); assert '$300' in await row.text_content() and '× 3' in await row.text_content() and '$100 each' in await row.text_content()
+    assert 'About $345' in await pg.text_content('.shsec >> nth=0'), await pg.text_content('.shsec >> nth=0')
+    await row.locator('.shopen').click(); await w(); assert await pg.input_value('[data-f=qty]')=='3'; await pg.fill('[data-f=qty]','2'); await pg.click('[data-save]'); await w()
+    assert (await find('shopping','Test Mount'))['qty']==2
+    txt=await pg.evaluate('shText()'); assert 'Test Mount | TM 1 | qty 2 | about $100 each | Bolt one first.' in txt, txt
+    await pg.evaluate("Promise.all(Object.keys(window.__data.shopping).map(id=>firebase.firestore().doc('shopping/'+id).delete()))"); await w(); await pg.click('#shPaste'); await w(); await pg.fill('#shPt',txt); await w(); await pg.click('#shPgo'); await w()
+    tm=await find('shopping','Test Mount'); assert tm['qty']==2 and tm['price']==100
+    r=await find('shopping','Rule'); assert r['qty']==1
+    await pg.screenshot(path=T+'/qty.png')
     await pg.screenshot(path=T+'/list.png',full_page=True)
     print('width',await pg.evaluate('document.documentElement.scrollWidth')); print('errors',errs,T); assert not errs; await b.close()
 asyncio.run(main())

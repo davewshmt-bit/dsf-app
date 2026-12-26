@@ -6,6 +6,8 @@ var SHOP={
 var shData={shopping:null,inventory:null}, shErr={}, shTxt={shopping:{},inventory:{}}, shUnsub=[], shToastT=null;
 var shNum=v=>{ const s=String(v??'').replace(/[^0-9.]/g,''); return s===''||isNaN(+s)?null:+s; };
 var shIsN=v=>typeof v==='number'&&isFinite(v);
+var shQ=x=>shIsN(x.qty)&&x.qty>=1?x.qty:1;   // shopping quantity, 1 when not set
+var shTot=x=>shIsN(x.price)?x.price*shQ(x):null;   // price is per item
 var shMoney=n=>'$'+n.toLocaleString('en-US',{maximumFractionDigits:2});
 var localDay=()=>{ const d=new Date(), p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); };
 var shDay=s=>{ const m=/^(\d+)-(\d+)-(\d+)$/.exec(s||''); return m?`${+m[2]}/${+m[3]}/${m[1]}`:''; };
@@ -16,7 +18,7 @@ var shEnd=(t,g)=>Math.max(-1,...shIn(t,g).map(x=>x.order??0))+1;
 function shClean(t,x){
   const c=SHOP[t], s=k=>String(x[k]??'').trim(), o={name:s('name'),model:s('model'),note:s('note'),order:shIsN(x.order)?x.order:0};
   o[c.key]=c.groups.some(g=>g[0]===x[c.key])?x[c.key]:c.first;
-  if(t==='shopping'){ o.price=shIsN(x.price)?x.price:null; o.boughtOn=s('boughtOn'); o.was=s('was'); }
+  if(t==='shopping'){ o.price=shIsN(x.price)?x.price:null; o.qty=shIsN(x.qty)&&x.qty>=1?Math.round(x.qty):1; o.boughtOn=s('boughtOn'); o.was=s('was'); }
   else { o.qty=shIsN(x.qty)?x.qty:null; o.unit=s('unit')||'each'; o.low=shIsN(x.low)?x.low:null; o.approx=!!x.approx; }
   return o;
 }
@@ -61,14 +63,14 @@ function shopView(t){
 function shCopyText(s,ok){ const no=()=>alertMsg("Couldn't copy on this device."); try{ navigator.clipboard.writeText(s).then(()=>alertMsg(ok),no); }catch(e){ no(); } }
 function shText(){
   return ['inventory','shopping'].map(t=>(t==='inventory'?'INVENTORY':'SHOPPING')+(shData[t]?'':' (not loaded)')+'\n'+SHOP[t].groups.map(([g,n])=>{ const r=shIn(t,g); return r.length?n+':\n'+r.map(x=>'- '+[x.name,x.model,
-    t==='shopping'?(shIsN(x.price)?'about '+shMoney(x.price):''):(shIsN(x.qty)?(x.approx?'about ':'')+x.qty+' '+x.unit:'not counted'),x.boughtOn?'bought '+shDay(x.boughtOn):'',x.note].filter(Boolean).join(' | ')).join('\n'):''; }).filter(Boolean).join('\n')).join('\n\n');
+    t==='shopping'?[shQ(x)>1?'qty '+shQ(x):'',shIsN(x.price)?'about '+shMoney(x.price)+(shQ(x)>1?' each':''):''].filter(Boolean).join(' | '):(shIsN(x.qty)?(x.approx?'about ':'')+x.qty+' '+x.unit:'not counted'),x.boughtOn?'bought '+shDay(x.boughtOn):'',x.note].filter(Boolean).join(' | ')).join('\n'):''; }).filter(Boolean).join('\n')).join('\n\n');
 }
 function shRow(t,x){
   const got=x.group==='bought'&&t==='shopping', low=t==='inventory'&&shIsN(x.low)&&shIsN(x.qty)&&x.qty<=x.low;
-  const right=t==='shopping'?`${shIsN(x.price)?`<span class="num">${shMoney(x.price)}</span>`:''}<button class="shtick" data-a="tick" aria-label="${got?'Put back on the list':'Mark bought'}: ${esc(x.name)}">✓</button>`
+  const right=t==='shopping'?`${shIsN(x.price)?`<span class="num">${shMoney(shTot(x))}</span>`:''}<button class="shtick" data-a="tick" aria-label="${got?'Put back on the list':'Mark bought'}: ${esc(x.name)}">✓</button>`
     : shIsN(x.qty)?`<div class="shstep"><button data-a="less" aria-label="One less ${esc(x.name)}">−</button><div><b class="num">${x.qty.toLocaleString('en-US')}</b><small>${x.approx?'about, ':''}${esc(x.unit||'each')}</small></div><button data-a="more" aria-label="One more ${esc(x.name)}">+</button></div>`
     : `<button class="edbtn ghost" data-a="open">Count it</button>`;
-  return `<div class="shit${got?' got':''}" data-i="${esc(x.id)}"><button class="shopen" data-a="open"><b>${esc(x.name)}</b>${low?'<span class="shlow">Running low</span>':''}${got&&x.boughtOn?`<span>Bought ${shDay(x.boughtOn)}</span>`:''}${x.note?`<span>${esc(x.note)}</span>`:''}</button><div class="shright">${right}</div>
+  return `<div class="shit${got?' got':''}" data-i="${esc(x.id)}"><button class="shopen" data-a="open"><b>${esc(x.name)}${t==='shopping'&&shQ(x)>1?` <span class="shq">× ${shQ(x)}</span>`:''}</b>${t==='shopping'&&shQ(x)>1&&shIsN(x.price)?`<span>${shMoney(x.price)} each</span>`:''}${low?'<span class="shlow">Running low</span>':''}${got&&x.boughtOn?`<span>Bought ${shDay(x.boughtOn)}</span>`:''}${x.note?`<span>${esc(x.note)}</span>`:''}</button><div class="shright">${right}</div>
     ${x.model?`<button class="shcopy" data-a="copy">${esc(x.model)}<i>Copy</i></button>`:''}</div>`;
 }
 function shList(t){
@@ -77,7 +79,7 @@ function shList(t){
   if(!rows){ L.innerHTML=`<div class="tip">${esc(shErr[t]||'Opening your list…')}</div>`; return; }
   L.innerHTML=SHOP[t].groups.map(([g,n])=>{
     const r=shIn(t,g).filter(x=>!q||[x.name,x.model,x.note].join(' ').toLowerCase().includes(q)); if(!r.length) return '';
-    let s=''; if(t==='shopping'&&g!=='bought'){ const p=r.filter(x=>shIsN(x.price)), m=r.length-p.length; s=[p.length?'About '+shMoney(p.reduce((a,x)=>a+x.price,0)):'',m?m+' with no price':''].filter(Boolean).join(' + '); }
+    let s=''; if(t==='shopping'&&g!=='bought'){ const p=r.filter(x=>shIsN(x.price)), m=r.length-p.length; s=[p.length?'About '+shMoney(p.reduce((a,x)=>a+shTot(x),0)):'',m?m+' with no price':''].filter(Boolean).join(' + '); }
     return `<section class="shsec"><div class="banner"><span>${n}</span><span>${s}</span></div>${r.map(x=>shRow(t,x)).join('')}</section>`;
   }).join('')||`<div class="tip">${q?'Nothing matches that search.':'Nothing here yet. Add something above, or import the lists file Claude gave you from Home.'}</div>`;
   L.onclick=e=>{ const b=e.target.closest('[data-a]'); if(!b) return; const x=rows.find(y=>y.id===b.closest('[data-i]').dataset.i), a=b.dataset.a; if(!x) return;
@@ -95,7 +97,7 @@ function shEdit(t,x){
   const el=document.createElement('div'); el.id='she'; el.className='ed '+c.cls; el.setAttribute('role','dialog'); el.setAttribute('aria-label','Edit item');
   const inp=(k,l,extra)=>`<label class="edf">${l}<input data-f="${k}" autocomplete="off" value="${esc(x[k])}" ${extra||''}></label>`;
   el.innerHTML=`<div class="mtop"><b>Edit item</b><button class="sawx" data-x aria-label="Close">✕</button></div>${inp('name','Name')}${inp('model','Model number')}
-    ${t==='shopping'?inp('price','Rough price','inputmode="decimal" placeholder="$"'):`<div class="shtwo">${inp('qty','Count','inputmode="decimal"')}${inp('unit','Unit','placeholder="each, pair, sheets"')}</div>${inp('low','Running low at or under','inputmode="decimal" placeholder="Leave blank to skip"')}`}
+    ${t==='shopping'?`<div class="shtwo">${inp('price','Rough price, each','inputmode="decimal" placeholder="$"')}<label class="edf">Quantity<input data-f="qty" autocomplete="off" inputmode="numeric" value="${shQ(x)}"></label></div>`:`<div class="shtwo">${inp('qty','Count','inputmode="decimal"')}${inp('unit','Unit','placeholder="each, pair, sheets"')}</div>${inp('low','Running low at or under','inputmode="decimal" placeholder="Leave blank to skip"')}`}
     <div class="edlab">Group</div><div class="edchips">${c.groups.map(([k,n])=>`<button class="edchip${k===g?' on':''}" data-g="${k}">${n}</button>`).join('')}</div>
     <label class="edf">Note<textarea data-f="note" rows="3">${esc(x.note)}</textarea></label>
     ${g==='bought'?'':'<div class="edrow"><button class="edbtn ghost" data-mv="-1">Move up</button><button class="edbtn ghost" data-mv="1">Move down</button></div>'}
@@ -110,7 +112,7 @@ function shEdit(t,x){
   $('[data-save]').onclick=()=>{ if(!v('name')){ $('[data-f="name"]').focus(); return; }
     const p={name:v('name'),model:v('model'),note:v('note')};
     if(g!==x[c.key]){ p[c.key]=g; p.order=shEnd(t,g); if(t==='shopping'){ p.boughtOn=g==='bought'?localDay():''; if(g==='bought') p.was=x.group; } }
-    if(t==='shopping') p.price=shNum(v('price'));
+    if(t==='shopping'){ p.price=shNum(v('price')); const n=shNum(v('qty')); p.qty=n>=1?Math.round(n):1; }
     else { p.unit=v('unit')||'each'; p.low=shNum(v('low')); if(v('qty')!==String(x.qty??'')){ p.qty=shNum(v('qty')); p.approx=false; } }   // an untouched count is left alone
     shWrite(shRef(t,x.id).update(p)); shClose(); };
   $('[data-del]').onclick=e=>{ const b=e.currentTarget; if(!arm){ arm=true; b.classList.add('arm'); b.textContent='Tap again to delete'; setTimeout(()=>{ arm=false; b.classList.remove('arm'); b.textContent='Delete'; },3000); return; }
@@ -130,10 +132,11 @@ function shParse(s,t0){
     if(/:$/.test(line)&&!line.includes('|')) continue;   // some other heading
     const f=line.replace(/^[-*•]\s*/,'').split('|').map(x=>x.trim()).filter(Boolean); if(!f.length||!f[0]) continue;
     const x={name:f[0],model:'',note:'',[SHOP[t].key]:g}, rest=[]; let i=1;
-    const isMoney=v=>/^(about\s+)?\$\s*[\d,]+(\.\d+)?$/i.test(v), isQty=v=>/^(about\s+)?[\d,]+(\.\d+)?(\s+[a-z]+){0,2}$/i.test(v)||/^not counted$/i.test(v), isBought=v=>/^bought\s+\d+\/\d+\/\d+$/i.test(v);
-    if(f[1]&&!isMoney(f[1])&&!isBought(f[1])&&!(t==='inventory'&&isQty(f[1]))&&f[1].length<=32&&!/\.$/.test(f[1])&&/\d/.test(f[1])){ x.model=f[1]; i=2; }
+    const isMoney=v=>/^(about\s+)?\$\s*[\d,]+(\.\d+)?(\s+each)?$/i.test(v), isQs=v=>/^(qty|quantity)\s*:?\s*\d+$/i.test(v), isQty=v=>/^(about\s+)?[\d,]+(\.\d+)?(\s+[a-z]+){0,2}$/i.test(v)||/^not counted$/i.test(v), isBought=v=>/^bought\s+\d+\/\d+\/\d+$/i.test(v);
+    if(f[1]&&!isMoney(f[1])&&!isBought(f[1])&&!(t==='shopping'&&isQs(f[1]))&&!(t==='inventory'&&isQty(f[1]))&&f[1].length<=32&&!/\.$/.test(f[1])&&/\d/.test(f[1])){ x.model=f[1]; i=2; }
     for(;i<f.length;i++){ const v=f[i];
-      if(t==='shopping'&&x.price==null&&isMoney(v)) x.price=shNum(v.replace(/about/i,''));
+      if(t==='shopping'&&x.price==null&&isMoney(v)) x.price=shNum(v.replace(/about|each/ig,''));
+      else if(t==='shopping'&&x.qty===undefined&&isQs(v)) x.qty=shNum(v);
       else if(t==='inventory'&&x.qty===undefined&&isQty(v)){ if(/^not counted$/i.test(v)) x.qty=null; else { const m=/^(about\s+)?([\d,.]+)\s*(.*)$/i.exec(v); x.approx=!!m[1]; x.qty=shNum(m[2]); x.unit=m[3]||'each'; } }
       else if(t==='shopping'&&isBought(v)){ const m=/(\d+)\/(\d+)\/(\d+)/.exec(v), p=n=>String(n).padStart(2,'0'); x.boughtOn=`${m[3]}-${p(m[1])}-${p(m[2])}`; }
       else rest.push(v); }
@@ -157,7 +160,7 @@ function shPaste(t0){
     const all=shParse(ta.value,t0), have=t=>new Set((shData[t]||[]).map(y=>y.name.trim().toLowerCase())), seen={shopping:have('shopping'),inventory:have('inventory')}, skip=[];
     todo=all.filter(({t,x})=>{ const k=x.name.toLowerCase(); if(seen[t].has(k)){ skip.push(x.name); return false; } seen[t].add(k); return true; });
     pv.innerHTML=!ta.value.trim()?'':(todo.length?`<div class="edlab">Will add ${todo.length===1?'1 item':todo.length+' items'}</div>`+todo.map(({t,x})=>{ const k=SHOP[t].key;
-        return `<div class="shit"><div class="shopen"><b>${esc(x.name)}</b><span>${esc(name(t,x[k]))}${x.model?' · '+esc(x.model):''}${shIsN(x.price)?' · '+shMoney(x.price):''}${shIsN(x.qty)?' · '+(x.approx?'about ':'')+x.qty+' '+esc(x.unit):''}</span>${x.note?`<span>${esc(x.note)}</span>`:''}</div></div>`; }).join('')
+        return `<div class="shit"><div class="shopen"><b>${esc(x.name)}</b><span>${esc(name(t,x[k]))}${x.model?' · '+esc(x.model):''}${t==='shopping'&&shQ(x)>1?' · qty '+shQ(x):''}${shIsN(x.price)?' · '+shMoney(x.price)+(t==='shopping'&&shQ(x)>1?' each':''):''}${t==='inventory'&&shIsN(x.qty)?' · '+(x.approx?'about ':'')+x.qty+' '+esc(x.unit):''}</span>${x.note?`<span>${esc(x.note)}</span>`:''}</div></div>`; }).join('')
       :'<div class="tip">Nothing new to add in that text.</div>')+(skip.length?`<div class="tip">Already on your list, so skipped: ${esc(skip.join(', '))}</div>`:'');
     go.disabled=!todo.length; go.textContent=todo.length>1?`Add ${todo.length} items`:'Add';
   };
