@@ -168,6 +168,9 @@ body{font-family:Manrope,system-ui,sans-serif;font-weight:500;-webkit-font-smoot
 #she>*{max-width:620px;margin-left:auto;margin-right:auto}#she .sawx{border-color:var(--line);color:var(--ink)}#she .edf input,#she .edf textarea{background:var(--card)}
 #she .edf textarea{display:block;width:100%;margin-top:6px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);color:var(--ink);font:600 16px Manrope,system-ui,sans-serif}
 .shtwo{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.shpv .shit{grid-template-columns:1fr;box-shadow:none}.shpv .tip{margin-top:12px}
+#she .edbtn:disabled{opacity:.45}
+.shpbtn{margin:10px 0 0}
 </style>
 </head>
 <body>
@@ -2009,7 +2012,7 @@ function shopView(t){
   if(main.querySelector('#shL')?.dataset.t===t){ shList(t); return; }   // a sync must not wipe what's being typed
   main.innerHTML=`<div class="${c.cls}"><form class="shadd" id="shAdd"><input class="edin" id="shNew" autocomplete="off" aria-label="${c.add}" placeholder="${c.add}" value="${esc(tx.add)}"><button class="shgo">Add</button></form>
     <input class="edin shfind" id="shFind" type="search" autocomplete="off" aria-label="Search" placeholder="Search" value="${esc(tx.find)}">
-    <div id="shL" data-t="${t}"></div><button class="reset" id="shCopy">Copy both lists for Claude</button></div>`;
+    <button class="reset shpbtn" id="shPaste">Paste from Claude</button><div id="shL" data-t="${t}"></div><button class="reset" id="shCopy">Copy both lists for Claude</button></div>`;
   const q=i=>document.getElementById(i);
   q('shNew').oninput=e=>tx.add=e.target.value;
   q('shFind').oninput=e=>{ tx.find=e.target.value; shList(t); };
@@ -2019,6 +2022,7 @@ function shopView(t){
     shWrite(shRef(t,id).set(shClean(t,{name,[c.key]:c.first,order:shEnd(t,c.first),qty:1})));
     q('shNew').value=tx.add=''; alertMsg(t==='shopping'?'Added to Buy next. Tap it for details.':'Added under Other. Tap it to set the count.'); };
   q('shCopy').onclick=()=>shCopyText(shText(),'Copied. Paste it into Claude.');
+  q('shPaste').onclick=()=>shPaste(t);
   shList(t);
 }
 function shCopyText(s,ok){ const no=()=>alertMsg("Couldn't copy on this device."); try{ navigator.clipboard.writeText(s).then(()=>alertMsg(ok),no); }catch(e){ no(); } }
@@ -2078,6 +2082,59 @@ function shEdit(t,x){
     shWrite(shRef(t,x.id).update(p)); shClose(); };
   $('[data-del]').onclick=e=>{ const b=e.currentTarget; if(!arm){ arm=true; b.classList.add('arm'); b.textContent='Tap again to delete'; setTimeout(()=>{ arm=false; b.classList.remove('arm'); b.textContent='Delete'; },3000); return; }
     const {id,...old}=(shData[t]||[]).find(y=>y.id===x.id)||x; shWrite(shRef(t,id).delete()); shClose(); shToast('Deleted '+x.name+'.',()=>shWrite(shRef(t,id).set(old))); };
+}
+/* ===== Paste from Claude: reads the same text "Copy both lists for Claude" makes, and only ADDS items.
+   "SHOPPING"/"INVENTORY" picks the list, "Buy next:" etc. picks the group, "- name | model | about $499 | note" is an item.
+   With no headers, items go to the first group of the list on screen. Names already on that list are skipped. ===== */
+function shParse(s,t0){
+  let t=t0, g=SHOP[t0].first; const out=[];
+  const lists={shopping:'shopping',inventory:'inventory'}, low=x=>x.toLowerCase();
+  for(let line of String(s||'').replace(/\r/g,'').split('\n')){
+    line=line.trim(); if(!line) continue;
+    const head=low(line).replace(/\(not loaded\)/,'').replace(/:$/,'').trim();
+    if(lists[head]){ t=lists[head]; g=SHOP[t].first; continue; }
+    const grp=SHOP[t].groups.find(([,n])=>low(n)===head); if(grp&&!line.includes('|')){ g=grp[0]; continue; }
+    if(/:$/.test(line)&&!line.includes('|')) continue;   // some other heading
+    const f=line.replace(/^[-*•]\s*/,'').split('|').map(x=>x.trim()).filter(Boolean); if(!f.length||!f[0]) continue;
+    const x={name:f[0],model:'',note:'',[SHOP[t].key]:g}, rest=[]; let i=1;
+    const isMoney=v=>/^(about\s+)?\$\s*[\d,]+(\.\d+)?$/i.test(v), isQty=v=>/^(about\s+)?[\d,]+(\.\d+)?(\s+[a-z]+){0,2}$/i.test(v)||/^not counted$/i.test(v), isBought=v=>/^bought\s+\d+\/\d+\/\d+$/i.test(v);
+    if(f[1]&&!isMoney(f[1])&&!isBought(f[1])&&!(t==='inventory'&&isQty(f[1]))&&f[1].length<=32&&!/\.$/.test(f[1])&&/\d/.test(f[1])){ x.model=f[1]; i=2; }
+    for(;i<f.length;i++){ const v=f[i];
+      if(t==='shopping'&&x.price==null&&isMoney(v)) x.price=shNum(v.replace(/about/i,''));
+      else if(t==='inventory'&&x.qty===undefined&&isQty(v)){ if(/^not counted$/i.test(v)) x.qty=null; else { const m=/^(about\s+)?([\d,.]+)\s*(.*)$/i.exec(v); x.approx=!!m[1]; x.qty=shNum(m[2]); x.unit=m[3]||'each'; } }
+      else if(t==='shopping'&&isBought(v)){ const m=/(\d+)\/(\d+)\/(\d+)/.exec(v), p=n=>String(n).padStart(2,'0'); x.boughtOn=`${m[3]}-${p(m[1])}-${p(m[2])}`; }
+      else rest.push(v); }
+    x.note=rest.join(' '); if(t==='shopping'&&g==='bought'&&!x.boughtOn) x.boughtOn=localDay();
+    out.push({t,x});
+  }
+  return out;
+}
+function shPaste(t0){
+  shClose(); if(!shData.shopping||!shData.inventory){ alertMsg('Still loading. Try again in a second.'); return; }
+  const el=document.createElement('div'); el.id='she'; el.className='ed '+SHOP[t0].cls; el.setAttribute('role','dialog'); el.setAttribute('aria-label','Paste from Claude');
+  el.innerHTML=`<div class="mtop"><b>Paste from Claude</b><button class="sawx" data-x aria-label="Close">✕</button></div>
+    <label class="edf">Copy the box Claude gave you, then paste it here<textarea id="shPt" rows="6" placeholder="Long-press here and tap Paste"></textarea></label>
+    <div id="shPv" class="shpv"></div>
+    <div class="edrow" style="margin-top:18px"><button class="edbtn" id="shPgo" disabled>Add</button><button class="edbtn ghost" data-x>Cancel</button></div>`;
+  document.body.appendChild(el);
+  const ta=el.querySelector('#shPt'), pv=el.querySelector('#shPv'), go=el.querySelector('#shPgo'); let todo=[];
+  el.querySelectorAll('[data-x]').forEach(b=>b.onclick=shClose);
+  const name=(t,g)=>(t==='shopping'?'Shopping':'Inventory')+' › '+SHOP[t].groups.find(z=>z[0]===g)[1];
+  const show=()=>{
+    const all=shParse(ta.value,t0), have=t=>new Set((shData[t]||[]).map(y=>y.name.trim().toLowerCase())), seen={shopping:have('shopping'),inventory:have('inventory')}, skip=[];
+    todo=all.filter(({t,x})=>{ const k=x.name.toLowerCase(); if(seen[t].has(k)){ skip.push(x.name); return false; } seen[t].add(k); return true; });
+    pv.innerHTML=!ta.value.trim()?'':(todo.length?`<div class="edlab">Will add ${todo.length===1?'1 item':todo.length+' items'}</div>`+todo.map(({t,x})=>{ const k=SHOP[t].key;
+        return `<div class="shit"><div class="shopen"><b>${esc(x.name)}</b><span>${esc(name(t,x[k]))}${x.model?' · '+esc(x.model):''}${shIsN(x.price)?' · '+shMoney(x.price):''}${shIsN(x.qty)?' · '+(x.approx?'about ':'')+x.qty+' '+esc(x.unit):''}</span>${x.note?`<span>${esc(x.note)}</span>`:''}</div></div>`; }).join('')
+      :'<div class="tip">Nothing new to add in that text.</div>')+(skip.length?`<div class="tip">Already on your list, so skipped: ${esc(skip.join(', '))}</div>`:'');
+    go.disabled=!todo.length; go.textContent=todo.length>1?`Add ${todo.length} items`:'Add';
+  };
+  ta.oninput=show;
+  try{ navigator.clipboard.readText().then(s=>{ if(s&&!ta.value){ ta.value=s; show(); } },()=>{}); }catch(e){}
+  go.onclick=()=>{ if(!todo.length) return; const ids=[], end={};
+    todo.forEach(({t,x},n)=>{ const k=SHOP[t].key, key=t+x[k]; end[key]=end[key]??shEnd(t,x[k]);
+      const id='i'+Date.now().toString(36)+n+Math.random().toString(36).slice(2,6); ids.push([t,id]);
+      shWrite(shRef(t,id).set(shClean(t,{...x,order:end[key]++}))); });
+    shClose(); shToast(todo.length===1?'Added '+todo[0].x.name+'.':'Added '+todo.length+' items.',()=>ids.forEach(([t,id])=>shWrite(shRef(t,id).delete()))); };
 }
 
 /* ---- connect to Firebase (sign-in + database) ---- */

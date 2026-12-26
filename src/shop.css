@@ -21,3 +21,6 @@
 #she>*{max-width:620px;margin-left:auto;margin-right:auto}#she .sawx{border-color:var(--line);color:var(--ink)}#she .edf input,#she .edf textarea{background:var(--card)}
 #she .edf textarea{display:block;width:100%;margin-top:6px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);color:var(--ink);font:600 16px Manrope,system-ui,sans-serif}
 .shtwo{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.shpv .shit{grid-template-columns:1fr;box-shadow:none}.shpv .tip{margin-top:12px}
+#she .edbtn:disabled{opacity:.45}
+.shpbtn{margin:10px 0 0}
